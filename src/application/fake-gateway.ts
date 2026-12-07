@@ -1,7 +1,7 @@
 import type { Evaluation } from "@/domain/stats/evaluations";
 import type { DailyLogtime } from "@/domain/stats/logtime";
 import type { Coalition, Student } from "@/domain/student/student";
-import type { FortyTwoGateway, ValidationCountFilter } from "./ports";
+import type { FortyTwoGateway } from "./ports";
 
 /** Gateway en mémoire : réponses fixées par le test, appels comptés et enregistrés. */
 export class FakeGateway implements FortyTwoGateway {
@@ -14,8 +14,6 @@ export class FakeGateway implements FortyTwoGateway {
   evaluationsGiven = 0;
   evaluationsReceived = 0;
   recentGiven: Evaluation[] = [];
-  /** Réponse de countValidations, selon le filtre reçu. */
-  validations: (projectId: number, filter: ValidationCountFilter) => number = () => 0;
 
   constructor(me: Student) {
     this.me = me;
@@ -50,9 +48,6 @@ export class FakeGateway implements FortyTwoGateway {
   }
   getRecentEvaluationsGiven(userId: number, limit: number) {
     return this.record("getRecentEvaluationsGiven", [userId, limit], this.recentGiven);
-  }
-  countValidations(projectId: number, filter: ValidationCountFilter) {
-    return this.record("countValidations", [projectId, filter], this.validations(projectId, filter));
   }
 }
 

@@ -4,7 +4,6 @@ Statistiques et outils pour les étudiants de 42, avec connexion par le compte d
 
 - **Calculateur d'XP** : niveau atteint après tes prochains projets, avec note (jusqu'à 125), bonus coalition et projets ajoutés à la main. Le plan est sauvegardé dans le navigateur.
 - **Mes stats** : niveau, blackhole, wallet, points de correction, présence au campus (par semaine, série, record), évaluations faites et reçues, courbe de niveau reconstituée.
-- **Rang de validation** : ta place parmi les étudiants de ton campus et du monde à avoir validé chaque projet.
 - **RNCP** : progression vers les titres RNCP 6 et 7, réelle et simulée avec le plan du calculateur.
 
 ## Lancer en local
@@ -48,8 +47,8 @@ Sans `.env.local`, le calculateur fonctionne quand même, sans connexion.
 
 ```
 src/
-  domain/        règles métier pures, sans framework (XP, niveau, RNCP, stats, rang)
-  application/   cas d'usage (profil, rang) et interfaces vers l'extérieur (ports.ts)
+  domain/        règles métier pures, sans framework (XP, niveau, RNCP, stats)
+  application/   cas d'usage (profil) et interfaces vers l'extérieur (ports.ts)
   infra/         implémentations : API 42, OAuth, cache Redis / mémoire, données JSON
   server/        assemblage côté serveur : configuration, session, accès au profil
   app/           pages et routes Next.js
@@ -61,12 +60,10 @@ Les dépendances vont vers `domain/` : le domaine ne connaît ni Next ni l'API 4
 ### Quota de l'API 42
 
 - Le profil coûte une dizaine de requêtes. Il est gardé 15 minutes en cache, et le bouton « Rafraîchir » est limité à un appel par minute.
-- Le rang se calcule à la demande, projet par projet, avec 4 requêtes par projet. Le nombre de validations antérieures ne change plus une fois le projet validé : il est gardé sans expiration. Le total est relu une fois par jour.
 - Sur une réponse 429, le client attend puis réessaie (`Retry-After`, sinon attente exponentielle).
 
 ### Limites connues
 
-- **Le rang est approximatif.** Il compte les étudiants corrigés avec au moins 50 avant ta date de dernière correction. L'API filtre sur « corrigé », pas sur « validé », et une repasse décale la date.
 - **La courbe de niveau est reconstituée** à partir des dates de correction, sans bonus coalition.
 - **Les règles RNCP** viennent de 42calculator et doivent être mises à jour quand 42 les change (`data/rncp_*.json`).
 

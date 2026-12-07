@@ -9,11 +9,6 @@ const FEATURES = [
     text: "Niveau, blackhole, présence au campus, évaluations et courbe de progression.",
   },
   {
-    href: "/dashboard",
-    title: "Ton rang par projet",
-    text: "Combien d'étudiants de ton campus et du monde ont validé chaque projet avant toi.",
-  },
-  {
     href: "/calculator",
     title: "Calculateur d'XP",
     text: "Le niveau que tu atteindras après tes prochains projets, note et bonus compris.",
@@ -34,8 +29,8 @@ export default function Home() {
       <section className="flex flex-col gap-6">
         <h1 className="text-4xl font-bold">42leets</h1>
         <p className="max-w-2xl text-lg opacity-70">
-          Tes stats 42 au même endroit : progression, présence, évaluations,
-          rang sur chaque projet et planification RNCP.
+          Tes stats 42 au même endroit : progression, présence, évaluations
+          et planification RNCP.
         </p>
         <div className="flex flex-wrap gap-3">
           <a

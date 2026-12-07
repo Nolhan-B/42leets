@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "42leets",
   description:
-    "Statistiques et outils pour les étudiants 42 : calcul d'XP, RNCP, rang par projet.",
+    "Statistiques et outils pour les étudiants 42 : calcul d'XP, RNCP, présence et comparaison.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

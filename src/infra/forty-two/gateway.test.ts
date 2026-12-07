@@ -1,52 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { FakeFetch, type Responder } from "../testing/fake-fetch";
 import { FortyTwoApiClient } from "./api-client";
-import { FortyTwoApiGateway, MIN_VALIDATED_MARK, validationCountQuery } from "./gateway";
-
-describe("validationCountQuery", () => {
-  it("filtre sur les projets corrigés avec la note minimale, sans campus ni date", () => {
-    expect(validationCountQuery({})).toEqual({
-      "filter[marked]": "true",
-      "range[final_mark]": `${MIN_VALIDATED_MARK},125`,
-    });
-  });
-
-  it("ajoute le campus quand il est fourni", () => {
-    expect(validationCountQuery({ campusId: 12 })["filter[campus]"]).toBe(12);
-  });
-
-  it("garde le campus 0 (valeur définie)", () => {
-    expect(validationCountQuery({ campusId: 0 })).toHaveProperty("filter[campus]", 0);
-  });
-
-  it("n'ajoute ni campus ni borne de date par défaut", () => {
-    const query = validationCountQuery({});
-    expect(query).not.toHaveProperty("filter[campus]");
-    expect(query).not.toHaveProperty("range[marked_at]");
-  });
-
-  it("termine la borne de date une seconde avant `before`, au format ISO", () => {
-    const query = validationCountQuery({ before: "2026-03-01T10:00:00.000Z" });
-    expect(query["range[marked_at]"]).toBe("2000-01-01T00:00:00.000Z,2026-03-01T09:59:59.000Z");
-  });
-
-  it("gère le passage de minuit pour la borne de fin", () => {
-    const query = validationCountQuery({ before: "2026-03-01T00:00:00Z" });
-    expect(query["range[marked_at]"]).toBe("2000-01-01T00:00:00.000Z,2026-02-28T23:59:59.000Z");
-  });
-
-  it("combine monde/campus et before", () => {
-    const query = validationCountQuery({ campusId: 5, before: "2026-03-01T10:00:00Z" });
-    expect(query).toMatchObject({ "filter[campus]": 5 });
-    expect(query["range[marked_at]"]).toContain("2026-03-01T09:59:59.000Z");
-  });
-});
+import { FortyTwoApiGateway } from "./gateway";
 
 function setup(replies: Responder[]) {
   const fake = new FakeFetch(replies);
   const client = new FortyTwoApiClient("tok", { fetch: fake.fetch, sleep: async () => {} });
   return { fake, gateway: new FortyTwoApiGateway(client) };
 }
+
 
 describe("FortyTwoApiGateway", () => {
   it("getMe appelle /v2/me et mappe l'étudiant", async () => {
@@ -110,17 +72,6 @@ describe("FortyTwoApiGateway", () => {
     expect(await gateway.getRecentEvaluationsGiven(7, 10)).toEqual([]);
   });
 
-  it("countValidations appelle projects_users avec les filtres", async () => {
-    const { fake, gateway } = setup([{ headers: { "X-Total": "321" } }]);
-    const total = await gateway.countValidations(1314, { campusId: 12, before: "2026-03-01T10:00:00Z" });
-    expect(total).toBe(321);
-    expect(fake.paths).toEqual(["/v2/projects/1314/projects_users"]);
-    const params = fake.calls[0].url.searchParams;
-    expect(params.get("filter[campus]")).toBe("12");
-    expect(params.get("filter[marked]")).toBe("true");
-    expect(params.get("range[marked_at]")).toBe("2000-01-01T00:00:00.000Z,2026-03-01T09:59:59.000Z");
-    expect(params.get("page[size]")).toBe("1");
-  });
 
   it("envoie le token du client à chaque appel", async () => {
     const { fake, gateway } = setup([{ body: { id: 1, login: "a" } }]);

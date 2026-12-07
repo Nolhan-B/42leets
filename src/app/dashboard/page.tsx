@@ -7,7 +7,6 @@ import { rebuildXpHistory } from "@/domain/stats/xp-history";
 import { daysUntilBlackhole } from "@/domain/student/student";
 import { LevelTable } from "@/domain/xp/level-table";
 import { getLevelThresholds, getXpProjects } from "@/infra/catalog/static-catalog";
-import { MIN_VALIDATED_MARK } from "@/infra/forty-two/gateway";
 import { profileForPage } from "@/server/profile";
 import { requireUser } from "@/server/session";
 import {
@@ -20,7 +19,6 @@ import {
 import { LevelHistoryChart } from "../_components/level-history-chart";
 import { WeeklyLogtimeChart } from "../_components/weekly-logtime-chart";
 import { refreshProfile } from "./actions";
-import { RankCell } from "./rank-cell";
 
 export const metadata: Metadata = { title: "Mes stats · 42leets" };
 
@@ -183,8 +181,7 @@ async function Dashboard() {
               <tr>
                 <th className="py-2 pr-4 font-normal">Projet</th>
                 <th className="py-2 pr-4 font-normal">Note</th>
-                <th className="py-2 pr-4 font-normal">Validé le</th>
-                <th className="py-2 font-normal">Ordre de validation</th>
+                <th className="py-2 font-normal">Validé le</th>
               </tr>
             </thead>
             <tbody>
@@ -192,20 +189,12 @@ async function Dashboard() {
                 <tr key={p.projectId} className="border-t border-foreground/10 align-top">
                   <td className="py-2 pr-4 font-medium">{p.name}</td>
                   <td className="py-2 pr-4 tabular-nums">{p.finalMark ?? "—"}</td>
-                  <td className="py-2 pr-4">{formatDate(p.markedAt!)}</td>
-                  <td className="py-2">
-                    <RankCell projectId={p.projectId} projectName={p.name} />
-                  </td>
+                  <td className="py-2">{formatDate(p.markedAt!)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="text-sm opacity-60">
-          Le rang est approximatif : il compte les étudiants corrigés avec au moins{" "}
-          {MIN_VALIDATED_MARK} avant ta date de dernière correction. Une repasse ou une correction
-          modifiée décale cette date.
-        </p>
       </section>
     </>
   );

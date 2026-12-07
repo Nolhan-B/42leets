@@ -94,7 +94,7 @@ export class FortyTwoApiClient {
     const response = await this.request(path, { ...query, "page[size]": 1 });
     const header = response.headers.get("x-total");
     // Number(null) et Number("") valent 0 : un en-tête absent passerait pour
-    // « aucun élément », et un rang faux serait mis en cache pour toujours.
+    // « aucun élément », et une stat fausse serait mise en cache.
     const total = header === null || header.trim() === "" ? Number.NaN : Number(header);
     if (!Number.isInteger(total) || total < 0) {
       throw new FortyTwoApiError(UNEXPECTED_RESPONSE, `${path} (X-Total absent ou invalide)`);
