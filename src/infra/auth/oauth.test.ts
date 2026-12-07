@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { FakeFetch, type Responder } from "../testing/fake-fetch";
+import { refreshTokens, type OAuthConfig } from "./oauth";
+
+const config: OAuthConfig = {
+  clientId: "my-id",
+  clientSecret: "my-secret",
+  redirectUri: "https://app.test/callback",
+};
+const NOW = 1_800_000_000_000;
+
+function run(reply: Responder, refreshToken = "old-refresh") {
+  const fake = new FakeFetch([reply]);
+  return { fake, result: refreshTokens(config, refreshToken, fake.fetch, () => NOW) };
+}
+
+describe("refreshTokens", () => {
+  it("poste un corps form-urlencoded vers l'endpoint OAuth de 42", async () => {
+    const { fake, result } = run({
+      body: { access_token: "new", refresh_token: "new-refresh", expires_in: 7200 },
+    });
+    await result;
+    const call = fake.calls[0];
+    expect(call.method).toBe("POST");
+    expect(call.url.href).toBe("https://api.intra.42.fr/oauth/token");
+    expect(call.headers.get("content-type")).toBe("application/x-www-form-urlencoded");
+    const body = new URLSearchParams(call.body ?? "");
+    expect(Object.fromEntries(body)).toEqual({
+      grant_type: "refresh_token",
+      refresh_token: "old-refresh",
+      client_id: "my-id",
+      client_secret: "my-secret",
+    });
+  });
+
+  it("calcule expiresAt à partir de l'horloge injectée", async () => {
+    const { result } = run({ body: { access_token: "a", refresh_token: "r", expires_in: 7200 } });
+    expect((await result).expiresAt).toBe(NOW + 7_200_000);
+  });
+
+  it("renvoie les nouveaux tokens", async () => {
+    const { result } = run({ body: { access_token: "new", refresh_token: "new-refresh", expires_in: 60 } });
+    expect(await result).toEqual({ accessToken: "new", refreshToken: "new-refresh", expiresAt: NOW + 60_000 });
+  });
+
+  it("conserve l'ancien refresh_token s'il est absent de la réponse", async () => {
+    const { result } = run({ body: { access_token: "new", expires_in: 60 } });
+    expect((await result).refreshToken).toBe("old-refresh");
+  });
+
+  it("lève une erreur quand le statut n'est pas ok", async () => {
+    const { result } = run({ status: 400, body: { error: "invalid_grant" } });
+    await expect(result).rejects.toThrow(/400/);
+  });
+
+  it("lève une erreur sans access_token", async () => {
+    const { result } = run({ body: { expires_in: 60 } });
+    await expect(result).rejects.toThrow(/inattendue/);
+  });
+
+  it("lève une erreur sans expires_in numérique", async () => {
+    const { result } = run({ body: { access_token: "a", expires_in: "7200" } });
+    await expect(result).rejects.toThrow(/inattendue/);
+  });
+});
