@@ -34,7 +34,8 @@ export function Calculator({ thresholds, projects, student }: CalculatorProps) {
   const [plan, setPlan] = useStoredPlan();
   const [search, setSearch] = useState("");
 
-  const startLevel = clamp(plan.startLevel, 0, table.maxLevel);
+  const startLevel = clamp(plan.startLevel ?? student?.level ?? 0, 0, table.maxLevel);
+  const usesOwnLevel = plan.startLevel === null && student !== null;
 
   const rows = resolvePlan(plan, projectsById);
   const result = simulateProgression(
@@ -103,12 +104,15 @@ export function Calculator({ thresholds, projects, student }: CalculatorProps) {
               className="field w-full font-display text-5xl tabular-nums"
             />
           </dd>
-          {student && Math.abs(student.level - startLevel) > 0.001 && (
+          {usesOwnLevel && (
+            <dd className="font-mono text-[11px] text-muted">ton niveau actuel</dd>
+          )}
+          {student && plan.startLevel !== null && (
             <dd>
               <button
                 type="button"
                 onClick={() =>
-                  setPlan({ ...plan, startLevel: clamp(student.level, 0, table.maxLevel) })
+                  setPlan({ ...plan, startLevel: null })
                 }
                 className="label underline underline-offset-4 hover:text-muted"
               >

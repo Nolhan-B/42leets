@@ -36,21 +36,31 @@ describe("parseStoredPlan", () => {
   it.each(["42", '"texte"', "null", "true"])(
     "donne un plan vide pour le JSON non objet %s",
     (raw) => {
-      expect(parseStoredPlan(raw)).toEqual({ startLevel: 0, entries: [] });
+      expect(parseStoredPlan(raw)).toEqual({ startLevel: null, entries: [] });
     },
   );
 
   it("donne un plan vide pour un tableau", () => {
-    expect(parseStoredPlan("[1,2]")).toEqual({ startLevel: 0, entries: [] });
+    expect(parseStoredPlan("[1,2]")).toEqual({ startLevel: null, entries: [] });
   });
 
   it.each([
     ["négatif", "-1"],
     ["chaîne", '"3"'],
     ["null", "null"],
-  ])("remplace un startLevel %s par 0", (_nom, value) => {
+    ["zéro (ancien défaut)", "0"],
+  ])("lit un startLevel %s comme « niveau réel » (null)", (_nom, value) => {
     const raw = `{"startLevel":${value},"entries":[]}`;
-    expect(parseStoredPlan(raw).startLevel).toBe(0);
+    expect(parseStoredPlan(raw).startLevel).toBeNull();
+  });
+
+  it("donne un plan vide (niveau réel) sans contenu stocké", () => {
+    expect(parseStoredPlan(null)).toEqual({ startLevel: null, entries: [] });
+  });
+
+  it("relit un plan sérialisé avec un niveau réel", () => {
+    const plan = { startLevel: null, entries: [] };
+    expect(parseStoredPlan(JSON.stringify(plan))).toEqual(plan);
   });
 
   it("conserve un startLevel valide, décimal compris", () => {

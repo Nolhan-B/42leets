@@ -26,13 +26,14 @@ export interface CustomPlanEntry extends EntryScore {
 export type StoredPlanEntry = CatalogPlanEntry | CustomPlanEntry;
 
 export interface StoredPlan {
-  startLevel: number;
+  /** Niveau de départ saisi à la main ; null = le niveau réel de l'étudiant. */
+  startLevel: number | null;
   entries: StoredPlanEntry[];
 }
 
 export const PLAN_STORAGE_KEY = "42leets:calculator-plan:v1";
 
-export const EMPTY_PLAN: StoredPlan = { startLevel: 0, entries: [] };
+export const EMPTY_PLAN: StoredPlan = { startLevel: null, entries: [] };
 
 /** Clé unique d'une ligne du plan, stable entre deux rendus. */
 export function entryKey(entry: StoredPlanEntry): string {
@@ -61,7 +62,9 @@ export function parseStoredPlan(raw: string | null): StoredPlan {
   }
   const { startLevel, entries } = data;
   return {
-    startLevel: isValidLevel(startLevel) ? startLevel : 0,
+    // Les anciennes versions enregistraient 0 par défaut : on le lit comme
+    // « pas de niveau choisi », pour repartir du niveau réel.
+    startLevel: isValidLevel(startLevel) && startLevel > 0 ? startLevel : null,
     entries: Array.isArray(entries)
       ? entries.flatMap((e) => {
           const entry = parseEntry(e);
