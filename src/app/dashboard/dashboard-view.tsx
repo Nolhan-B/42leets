@@ -1,6 +1,7 @@
 import type React from "react";
 import type { Profile } from "@/application/load-profile";
 import { toDay } from "@/domain/stats/dates";
+import { nextProjects } from "@/domain/curriculum/next-projects";
 import { analyzeCorrections } from "@/domain/stats/corrections";
 import { summarizeEvaluations } from "@/domain/stats/evaluations";
 import { logtimeHeatmap, summarizeLogtime } from "@/domain/stats/logtime";
@@ -8,7 +9,10 @@ import { projectSpeeds } from "@/domain/stats/project-speed";
 import { projectLevel } from "@/domain/stats/projection";
 import { rebuildXpHistory } from "@/domain/stats/xp-history";
 import { daysUntilBlackhole } from "@/domain/student/student";
+import { blackholeDaysGained } from "@/domain/xp/blackhole";
 import { LevelTable } from "@/domain/xp/level-table";
+import { projectExperience } from "@/domain/xp/project-experience";
+import { COMMON_CORE, COMMON_CORE_CHECKED_AT } from "@/infra/catalog/common-core";
 import {
   getAverageDurations,
   getLevelThresholds,
@@ -27,6 +31,7 @@ import { LogtimeHeatmap } from "../_components/logtime-heatmap";
 import { SectionTitle, Stat, StatGrid } from "../_components/ui";
 import { refreshProfile } from "./actions";
 import { CorrectionPeers } from "./correction-peers";
+import { NextProjectsList } from "./next-projects-list";
 import { SpeedTable } from "./speed-table";
 
 const BLACKHOLE_WARNING_DAYS = 14;
@@ -56,6 +61,26 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
     new Map(Object.entries(getAverageDurations()).map(([id, s]) => [Number(id), s])),
   );
   const blackholeDays = daysUntilBlackhole(student, now);
+  const next = nextProjects(
+    COMMON_CORE,
+    new Set(student.projects.filter((p) => p.validated).map((p) => p.projectId)),
+    new Set(
+      student.projects
+        .filter((p) => !p.validated && p.status !== "finished")
+        .map((p) => p.projectId),
+    ),
+    (id) => xpByProject.get(id) ?? 0,
+  );
+  const currentExperience = table.experienceFromLevel(Math.min(student.level, table.maxLevel));
+  const gainOf = (difficulty: number) => {
+    const after = currentExperience + projectExperience(difficulty, 100, false);
+    return {
+      levelAfter: table.levelFromExperience(
+        Math.min(after, table.experienceFromLevel(table.maxLevel)),
+      ),
+      blackholeDays: student.blackholedAt ? blackholeDaysGained(currentExperience, after) : null,
+    };
+  };
   const validated = student.projects
     .filter((p) => p.validated && p.markedAt !== null)
     .sort((a, b) => Date.parse(b.markedAt!) - Date.parse(a.markedAt!));
@@ -264,7 +289,35 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
       </section>
 
       <section className="flex flex-col gap-8">
-        <SectionTitle index={5} label={`${validated.length} validés`} title="Projets" />
+        <SectionTitle
+          index={5}
+          label={
+            next.currentRank === null
+              ? "Tronc commun terminé"
+              : `Rang ${String(next.currentRank).padStart(2, "0")} · ${next.doneCount}/${next.stepCount}`
+          }
+          title="À faire"
+          accent="ensuite"
+        />
+        {next.currentRank === null ? (
+          <p className="font-mono text-sm text-muted">
+            Tu as fini le tronc commun : la suite se joue sur les catégories RNCP.
+          </p>
+        ) : (
+          <>
+            <NextProjectsList next={next} gainOf={gainOf} />
+            <p className="font-mono text-xs text-muted">
+              Ce qu&apos;il reste pour débloquer le rang suivant. Niveau atteint si tu valides ce
+              projet seul à 100. *Jours de blackhole : estimation d&apos;après une règle
+              reconstituée par la communauté, non officielle. Rangs vérifiés le{" "}
+              {formatDate(COMMON_CORE_CHECKED_AT)}.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-8">
+        <SectionTitle index={6} label={`${validated.length} validés`} title="Projets" />
         {inProgress.length > 0 && (
           <p className="label">
             En cours :{" "}
