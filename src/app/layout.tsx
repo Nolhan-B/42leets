@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "./_components/site-header";
+import { THEME_INIT_SCRIPT } from "./_components/theme";
 import "./globals.css";
 
 // Archivo variable avec l'axe de largeur : condensé pour les titres.
@@ -23,7 +24,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${archivo.variable} ${jetbrains.variable} h-full`}>
+    <html
+      lang="fr"
+      className={`${archivo.variable} ${jetbrains.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <SiteHeader />
         {children}

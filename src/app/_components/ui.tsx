@@ -48,11 +48,25 @@ export function StatGrid({ children }: { children: ReactNode }) {
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  accent?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-2 bg-paper p-4 md:p-5">
       <dt className="label text-muted">{label}</dt>
-      <dd className="font-display text-4xl tabular-nums md:text-5xl">{value}</dd>
+      <dd
+        className={`font-display text-4xl tabular-nums md:text-5xl ${accent ? "text-grain grain-tight" : ""}`}
+      >
+        {value}
+      </dd>
       {hint && <dd className="font-mono text-[11px] text-muted">{hint}</dd>}
     </div>
   );

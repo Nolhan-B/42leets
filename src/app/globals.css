@@ -33,8 +33,30 @@
   --heat-4: #b8401f;
 }
 
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Thème sombre : choix explicite (data-theme) ou, à défaut, préférence système. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: hsl(0 0% 5%);
+  --ink: hsl(0 0% 95%);
+  --muted: hsl(0 0% 65%);
+  --rule: hsl(0 0% 95% / 0.18);
+  --chart-series: #f5735a;
+  --chart-wash: rgb(245 115 90 / 0.14);
+  --chart-grid: hsl(0 0% 95% / 0.12);
+  --chart-text: hsl(0 0% 65%);
+  --heat-0: hsl(0 0% 95% / 0.07);
+  --heat-1: #5a2a1f;
+  --heat-2: #8f3b26;
+  --heat-3: #d0573a;
+  --heat-4: #f7a189;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: hsl(0 0% 5%);
     --ink: hsl(0 0% 95%);
     --muted: hsl(0 0% 65%);
@@ -63,6 +85,7 @@
 }
 
 html {
+  color-scheme: light dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

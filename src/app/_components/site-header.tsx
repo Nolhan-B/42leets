@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { currentUser } from "@/server/session";
+import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { href: "/dashboard", label: "Mes stats" },
@@ -29,6 +30,7 @@ export function SiteHeader() {
             </li>
           ))}
         </ul>
+        <ThemeToggle />
         <Suspense fallback={null}>
           <UserMenu />
         </Suspense>
@@ -58,7 +60,7 @@ async function UserMenu() {
           alt=""
           width={28}
           height={28}
-          className="h-7 w-7 object-cover grayscale"
+          className="h-7 w-7 shrink-0 object-cover object-[50%_20%]"
         />
       )}
       <span className="label">{user.login}</span>

@@ -62,7 +62,7 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
                 alt=""
                 width={112}
                 height={112}
-                className="h-20 w-20 object-cover grayscale md:h-28 md:w-28"
+                className="h-20 w-20 shrink-0 border border-ink object-cover object-[50%_20%] md:h-28 md:w-28"
               />
             )}
             <div className="flex flex-col gap-2">

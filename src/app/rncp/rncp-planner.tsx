@@ -13,7 +13,9 @@ import {
 import { LevelTable, type LevelThreshold } from "@/domain/xp/level-table";
 import { simulateProgression } from "@/domain/xp/simulation";
 import type { CatalogProject } from "@/infra/catalog/static-catalog";
+import type { StoredPlanEntry } from "@/infra/plan-storage";
 import { formatLevel, formatXp } from "../_components/format";
+import { Stat, StatGrid } from "../_components/ui";
 import { resolvePlan } from "../calculator/resolve-plan";
 import { useStoredPlan } from "../calculator/use-stored-plan";
 
@@ -38,7 +40,7 @@ export function RncpPlanner({
   projectNames,
   student,
 }: RncpPlannerProps) {
-  const [plan] = useStoredPlan();
+  const [plan, setPlan] = useStoredPlan();
   const [selectedId, setSelectedId] = useState(titles[0]?.id);
 
   const table = useMemo(() => new LevelTable(thresholds), [thresholds]);
@@ -48,14 +50,17 @@ export function RncpPlanner({
   // Le plan du calculateur sert de simulation : son point de départ est le
   // niveau réel, pas celui saisi à la main.
   const resolved = resolvePlan(plan, projectsById);
-  const projectedLevel = simulateProgression(
+  const simulation = simulateProgression(
     table,
     Math.min(student.level, table.maxLevel),
     resolved.map((r) => r.planned),
-  ).finalLevel;
+  );
+  const projectedLevel = simulation.finalLevel;
   const planned = new Map<number, PlannedScore>(
     plan.entries.flatMap((e) =>
-      e.kind === "catalog" ? [[e.projectId, { grade: e.grade, coalitionBonus: e.coalitionBonus }]] : [],
+      e.kind === "catalog"
+        ? [[e.projectId, { grade: e.grade, coalitionBonus: e.coalitionBonus }]]
+        : [],
     ),
   );
 
@@ -71,22 +76,48 @@ export function RncpPlanner({
   );
   const selected = progresses.find((p) => p.title.id === selectedId) ?? progresses[0];
 
+  // Un clic sur un projet l'ajoute au plan (note 100, sans bonus) ou l'en retire.
+  const togglePlanned = (projectId: number) => {
+    const exists = plan.entries.some((e) => e.kind === "catalog" && e.projectId === projectId);
+    const entries: StoredPlanEntry[] = exists
+      ? plan.entries.filter((e) => !(e.kind === "catalog" && e.projectId === projectId))
+      : [...plan.entries, { kind: "catalog", projectId, grade: 100, coalitionBonus: false }];
+    setPlan({ ...plan, entries });
+  };
+  const gained = simulation.totalExperienceGained;
+
   const statusOf = (p: (typeof progresses)[number]) =>
     p.complete ? "✓ Obtenu" : p.completeWithPlan ? "◐ Avec ton plan" : "○ En cours";
 
   return (
     <div className="flex flex-col gap-12">
-      <p className="font-mono text-xs text-muted">
-        {resolved.length > 0
-          ? `Simulation avec les ${resolved.length} projets de ton plan du calculateur (niveau prévu : ${formatLevel(projectedLevel)}).${
-              resolved.length > planned.size
-                ? " Les projets perso comptent pour le niveau, pas pour les catégories."
-                : ""
-            }`
-          : "Ajoute des projets dans le calculateur pour simuler ta progression."}
-      </p>
+      <div className="flex flex-col gap-3">
+        <StatGrid>
+          <Stat label="Niveau actuel" value={formatLevel(student.level)} />
+          <Stat
+            label="XP ajoutée"
+            value={`+${formatXp(gained)}`}
+            hint={`${resolved.length} projet${resolved.length > 1 ? "s" : ""} prévu${resolved.length > 1 ? "s" : ""}`}
+          />
+          <Stat label="Niveau simulé" value={formatLevel(projectedLevel)} accent />
+          <Stat
+            label="Gain"
+            value={`+${formatLevel(Math.max(0, projectedLevel - student.level))}`}
+          />
+        </StatGrid>
+        <p className="font-mono text-xs text-muted">
+          Clique sur un projet d&apos;une catégorie pour l&apos;ajouter à ta simulation (ou
+          l&apos;en retirer). Le plan est partagé avec le calculateur.
+          {resolved.length > planned.size &&
+            " Les projets perso comptent pour le niveau, pas pour les catégories."}
+        </p>
+      </div>
 
-      <div role="tablist" aria-label="Titres RNCP" className="grid gap-px border border-ink bg-ink sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        role="tablist"
+        aria-label="Titres RNCP"
+        className="grid gap-px border border-ink bg-ink sm:grid-cols-2 lg:grid-cols-4"
+      >
         {progresses.map((p) => (
           <button
             key={p.title.id}
@@ -113,7 +144,10 @@ export function RncpPlanner({
         <ul className="grid gap-px border border-rule bg-rule sm:grid-cols-2">
           {selected.requirements.map((r) => (
             <li key={r.label} className="bg-paper p-4 md:p-5">
-              <RequirementBar requirement={r} format={r.label === "Niveau" ? formatLevel : String} />
+              <RequirementBar
+                requirement={r}
+                format={r.label === "Niveau" ? formatLevel : String}
+              />
             </li>
           ))}
         </ul>
@@ -133,6 +167,8 @@ export function RncpPlanner({
                 projectNames={projectNames}
                 achievements={achievements}
                 planned={planned}
+                experienceOf={(id) => projectsById.get(id)?.difficulty ?? 0}
+                onToggle={togglePlanned}
               />
             );
           })}
@@ -193,12 +229,16 @@ function OptionCard({
   projectNames,
   achievements,
   planned,
+  experienceOf,
+  onToggle,
 }: {
   option: OptionProgress;
   projectIds: number[];
   projectNames: Record<number, string>;
   achievements: ReadonlyMap<number, Achievement>;
   planned: ReadonlyMap<number, PlannedScore>;
+  experienceOf: (projectId: number) => number;
+  onToggle: (projectId: number) => void;
 }) {
   const status = option.met ? "✓" : option.metWithPlan ? "◐" : "○";
   return (
@@ -209,32 +249,41 @@ function OptionCard({
       </h3>
       <RequirementBar requirement={option.projects} format={String} />
       {option.experience && <RequirementBar requirement={option.experience} format={formatXp} />}
-      <details>
-        <summary className="label cursor-pointer text-muted hover:text-ink">
-          {projectIds.length} projets éligibles
-        </summary>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {projectIds.map((id) => {
-            const done = achievements.get(id)?.validated;
-            const isPlanned = !done && (planned.get(id)?.grade ?? 0) > 0;
-            return (
-              <li
-                key={id}
-                className={`border px-2 py-0.5 font-mono text-xs ${
+      <ul className="flex flex-wrap gap-1.5" aria-label={`Projets éligibles de ${option.name}`}>
+        {projectIds.map((id) => {
+          const done = achievements.get(id)?.validated ?? false;
+          const isPlanned = !done && planned.has(id);
+          const xp = experienceOf(id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                disabled={done}
+                aria-pressed={isPlanned}
+                onClick={() => onToggle(id)}
+                title={
                   done
-                    ? "border-transparent grain-bg text-on-grain"
+                    ? "Déjà validé"
                     : isPlanned
-                      ? "border-dashed border-ink"
-                      : "border-rule text-muted"
+                      ? "Retirer de la simulation"
+                      : "Ajouter à la simulation"
+                }
+                className={`border px-2 py-1 font-mono text-xs transition-colors ${
+                  done
+                    ? "cursor-default border-transparent grain-bg text-on-grain"
+                    : isPlanned
+                      ? "border-ink bg-ink text-paper hover:bg-transparent hover:text-ink"
+                      : "border-rule text-muted hover:border-ink hover:text-ink"
                 }`}
               >
-                {done ? "✓ " : isPlanned ? "◐ " : ""}
+                {done ? "✓ " : isPlanned ? "− " : "+ "}
                 {projectNames[id] ?? `Projet ${id}`}
-              </li>
-            );
-          })}
-        </ul>
-      </details>
+                {xp > 0 && <span className="ml-1.5 opacity-60">{formatXp(xp)}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </article>
   );
 }
