@@ -37,23 +37,21 @@ export function PlanRow({
   const { name, difficulty } = step.project;
 
   return (
-    <tr className="border-t border-foreground/10">
-      <td className="py-2 pr-4 font-medium">
+    <tr className="border-b border-rule">
+      <td className="py-2.5 pr-4 font-mono text-sm">
         {entry.kind === "custom" ? (
           <span className="flex items-center gap-2">
             <EditableName
               name={entry.name}
               onCommit={(value) => onChange({ ...entry, name: value })}
             />
-            <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-xs font-normal">
-              perso
-            </span>
+            <span className="label grain-bg px-1.5 py-0.5 text-on-grain">perso</span>
           </span>
         ) : (
           name
         )}
       </td>
-      <td className="py-2 pr-4">
+      <td className="py-2.5 pr-4 font-mono text-sm tabular-nums">
         {entry.kind === "custom" ? (
           <NumberInput
             label={`XP de ${name}`}
@@ -67,7 +65,7 @@ export function PlanRow({
           formatXp(difficulty)
         )}
       </td>
-      <td className="py-2 pr-4">
+      <td className="py-2.5 pr-4 font-mono text-sm tabular-nums">
         <NumberInput
           label={`Note pour ${name}`}
           value={entry.grade}
@@ -77,17 +75,18 @@ export function PlanRow({
           className="w-20"
         />
       </td>
-      <td className="py-2 pr-4">
+      <td className="py-2.5 pr-4 font-mono text-sm tabular-nums">
         <input
           type="checkbox"
+          className="h-4 w-4 accent-[var(--g3)]"
           aria-label={`Bonus coalition pour ${name}`}
           checked={entry.coalitionBonus}
           onChange={(e) => onChange({ ...entry, coalitionBonus: e.target.checked })}
         />
       </td>
-      <td className="py-2 pr-4">+{formatXp(step.experienceGained)}</td>
-      <td className="py-2 pr-4 font-semibold">{formatLevel(step.levelAfter)}</td>
-      <td className="flex gap-1 py-2">
+      <td className="py-2.5 pr-4 font-mono text-sm tabular-nums">+{formatXp(step.experienceGained)}</td>
+      <td className="py-2.5 pr-4 font-display text-2xl tabular-nums">{formatLevel(step.levelAfter)}</td>
+      <td className="flex gap-1 py-2.5">
         <IconButton label={`Monter ${name}`} disabled={isFirst} onClick={() => onMove(-1)}>
           ↑
         </IconButton>
@@ -131,7 +130,7 @@ function NumberInput({
           onChange(clamp(Math.round(parsed), min, max));
         }
       }}
-      className={`${className} rounded border border-foreground/15 bg-transparent px-2 py-1`}
+      className={`${className} field py-1 font-mono text-sm tabular-nums`}
     />
   );
 }
@@ -168,7 +167,7 @@ function EditableName({
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
-      className="w-40 rounded border border-transparent bg-transparent px-1 py-1 hover:border-foreground/15 focus:border-foreground/40"
+      className="field w-40 py-1 font-mono text-sm"
     />
   );
 }
@@ -191,7 +190,7 @@ function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded px-2 py-1 hover:bg-foreground/10 disabled:opacity-30"
+      className="px-2 py-1 font-mono text-sm enabled:hover:grain-bg enabled:hover:text-on-grain disabled:opacity-30"
     >
       {children}
     </button>

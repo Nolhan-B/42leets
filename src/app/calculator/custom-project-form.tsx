@@ -34,16 +34,16 @@ export function CustomProjectForm({ onAdd }: CustomProjectFormProps) {
         setExperience("");
       }}
     >
-      <span className="text-sm opacity-70">Ajouter un projet perso</span>
-      <div className="flex flex-wrap gap-2">
+      <span className="label">(02) Projet hors liste (stage, autre cursus…)</span>
+      <div className="flex flex-wrap items-end gap-4">
         <input
           type="text"
           aria-label="Nom du projet perso"
-          placeholder="Nom (stage, projet hors liste…)"
+          placeholder="Nom du projet"
           maxLength={CUSTOM_NAME_MAX_LENGTH}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="min-w-48 flex-1 rounded-lg border border-foreground/15 bg-transparent px-4 py-2 outline-none focus:border-foreground/40"
+          className="field min-w-48 flex-1 py-2 font-mono text-sm placeholder:text-muted/60"
         />
         <input
           type="number"
@@ -53,14 +53,14 @@ export function CustomProjectForm({ onAdd }: CustomProjectFormProps) {
           max={CUSTOM_EXPERIENCE_MAX}
           value={experience}
           onChange={(e) => setExperience(e.target.value)}
-          className="w-32 rounded-lg border border-foreground/15 bg-transparent px-4 py-2 outline-none focus:border-foreground/40"
+          className="field w-32 py-2 font-mono text-sm tabular-nums placeholder:text-muted/60"
         />
         <button
           type="submit"
           disabled={!isValid}
-          className="rounded-lg bg-foreground px-4 py-2 font-medium text-background hover:opacity-90 disabled:opacity-30"
+          className="label bg-ink px-4 py-2.5 text-paper transition-colors enabled:hover:grain-bg enabled:hover:text-on-grain disabled:opacity-30"
         >
-          Ajouter
+          Ajouter +
         </button>
       </div>
     </form>

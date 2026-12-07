@@ -6,6 +6,7 @@ import { getLevelThresholds, getProjectNames, getXpProjects } from "@/infra/cata
 import { profileForPage } from "@/server/profile";
 import { requireUser } from "@/server/session";
 import { formatDate } from "../_components/format";
+import { PageTitle } from "../_components/ui";
 import { RncpPlanner } from "./rncp-planner";
 
 export const metadata: Metadata = {
@@ -15,15 +16,17 @@ export const metadata: Metadata = {
 
 export default function RncpPage() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold">Titres RNCP</h1>
-        <p className="opacity-70">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-12 px-4 pt-10 md:px-8 md:pt-16">
+      <PageTitle kicker="(RNCP) Titres 6 et 7">
+        Titres <span className="text-grain">RNCP</span>
+      </PageTitle>
+      <header>
+        <p className="max-w-2xl text-lg">
           Où tu en es pour chaque titre, et ce qui manque. Règles vérifiées le{" "}
           {formatDate(RNCP_RULES_CHECKED_AT)} : en cas de doute, l&apos;intra fait foi.
         </p>
       </header>
-      <Suspense fallback={<p className="opacity-60">Chargement de ta progression…</p>}>
+      <Suspense fallback={<p className="label text-muted">Chargement de ta progression…</p>}>
         <Planner />
       </Suspense>
     </main>

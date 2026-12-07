@@ -1,68 +1,84 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ButtonAnchor, ButtonLink } from "./_components/ui";
 import { LoginError } from "./login-error";
 
 const FEATURES = [
   {
     href: "/dashboard",
     title: "Mes stats",
-    text: "Niveau, blackhole, présence au campus, évaluations et courbe de progression.",
+    text: "Niveau, blackhole, heatmap de présence, évaluations, vitesse sur chaque projet.",
+  },
+  {
+    href: "/compare",
+    title: "Comparer",
+    text: "Tes stats à côté de celles d'un pote, et vos projets en commun.",
   },
   {
     href: "/calculator",
-    title: "Calculateur d'XP",
-    text: "Le niveau que tu atteindras après tes prochains projets, note et bonus compris.",
+    title: "Calculateur",
+    text: "Le niveau atteint après tes prochains projets, note et bonus compris.",
   },
   {
     href: "/rncp",
-    title: "Titres RNCP",
-    text: "Ce qui te manque pour les titres RNCP 6 et 7, avec la simulation de ton plan.",
+    title: "RNCP",
+    text: "Ce qui te manque pour les titres RNCP 6 et 7, avec ton plan simulé.",
   },
 ];
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 pt-10 md:px-8 md:pt-16">
       <Suspense fallback={null}>
         <LoginError />
       </Suspense>
-      <section className="flex flex-col gap-6">
-        <h1 className="text-4xl font-bold">42leets</h1>
-        <p className="max-w-2xl text-lg opacity-70">
-          Tes stats 42 au même endroit : progression, présence, évaluations
-          et planification RNCP.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <a
-            href="/api/auth/login"
-            className="rounded-lg bg-foreground px-5 py-3 font-medium text-background hover:opacity-90"
-          >
-            Se connecter avec 42
-          </a>
-          <Link
-            href="/calculator"
-            className="rounded-lg border border-foreground/15 px-5 py-3 font-medium hover:bg-foreground/5"
-          >
-            Calculateur sans connexion
-          </Link>
+
+      <section className="flex flex-col gap-8">
+        <p className="label">(00) Stats et outils pour les étudiants 42</p>
+        <h1 className="font-display text-[22vw] md:text-[13rem]">
+          Tes stats
+          <br />
+          <span className="text-grain">42</span>
+        </h1>
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <p className="max-w-xl text-lg md:text-xl">
+            Progression, présence, évaluations, comparaison avec tes potes et
+            planification RNCP, au même endroit.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <ButtonAnchor href="/api/auth/login">Connexion avec 42 ↗</ButtonAnchor>
+            <ButtonLink href="/calculator" variant="ghost">
+              Calculateur sans compte
+            </ButtonLink>
+          </div>
         </div>
       </section>
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {FEATURES.map((f) => (
-          <li key={f.title}>
+
+      <ul className="border-b border-ink">
+        {FEATURES.map((f, i) => (
+          <li key={f.title} className="border-t border-ink">
             <Link
               href={f.href}
-              className="flex h-full flex-col gap-2 rounded-lg border border-foreground/15 p-5 hover:bg-foreground/5"
+              className="group relative grid grid-cols-[2.5rem_1fr] items-center gap-2 overflow-hidden py-5 md:grid-cols-[4rem_1fr_minmax(0,22rem)] md:py-6"
             >
-              <span className="font-semibold">{f.title}</span>
-              <span className="text-sm opacity-70">{f.text}</span>
+              <span className="absolute inset-0 origin-bottom scale-y-0 grain-bg transition-transform duration-500 ease-expo group-hover:scale-y-100" />
+              <span className="relative label group-hover:text-on-grain">{pad(i + 1)}</span>
+              <span className="relative font-display text-5xl transition-transform duration-500 ease-expo group-hover:translate-x-3 group-hover:text-on-grain md:text-7xl">
+                {f.title}
+              </span>
+              <span className="relative col-span-2 text-sm group-hover:text-on-grain md:col-span-1 md:text-base">
+                {f.text}
+              </span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="text-sm opacity-60">
-        Accès en lecture seule (scope « public ») : 42leets ne modifie rien sur
-        ton intra et ne revend aucune donnée.
+
+      <p className="label text-muted">
+        Accès en lecture seule (scope « public ») : rien n&apos;est modifié sur ton
+        intra, rien n&apos;est revendu.
       </p>
     </main>
   );

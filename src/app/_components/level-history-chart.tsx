@@ -14,7 +14,7 @@ export function LevelHistoryChart({ points }: { points: XpHistoryPoint[] }) {
 
   if (points.length < 2) {
     return (
-      <p className="text-sm text-[var(--chart-text)]">
+      <p className="font-mono text-xs text-muted">
         Pas assez de projets validés pour tracer une courbe.
       </p>
     );
@@ -61,7 +61,7 @@ export function LevelHistoryChart({ points }: { points: XpHistoryPoint[] }) {
 
   return (
     <figure className="flex flex-col gap-2">
-      <p className="h-5 text-sm text-[var(--chart-text)]" aria-live="polite">
+      <p className="h-5 font-mono text-xs text-muted" aria-live="polite">
         {activePoint
           ? `${formatDate(activePoint.date)} · ${activePoint.projectName} · niveau ${formatLevel(activePoint.level)}`
           : "Survole la courbe pour le détail"}
@@ -113,9 +113,9 @@ export function LevelHistoryChart({ points }: { points: XpHistoryPoint[] }) {
         <circle cx={x(times[last])} cy={y(points[last].level)} r={4} fill="var(--chart-series)" stroke="var(--chart-surface)" strokeWidth={2} />
       </svg>
       <details className="text-sm">
-        <summary className="cursor-pointer text-[var(--chart-text)]">Voir le tableau</summary>
+        <summary className="label cursor-pointer text-muted hover:text-ink">Voir le tableau</summary>
         <table className="mt-2 w-full text-left">
-          <thead className="text-[var(--chart-text)]">
+          <thead className="label text-muted">
             <tr>
               <th className="py-1 font-normal">Date</th>
               <th className="py-1 font-normal">Projet</th>
@@ -124,7 +124,7 @@ export function LevelHistoryChart({ points }: { points: XpHistoryPoint[] }) {
           </thead>
           <tbody>
             {points.map((p) => (
-              <tr key={`${p.date}-${p.projectName}`} className="border-t border-foreground/10">
+              <tr key={`${p.date}-${p.projectName}`} className="border-t border-rule">
                 <td className="py-1">{formatDate(p.date)}</td>
                 <td className="py-1">{p.projectName}</td>
                 <td className="py-1 text-right tabular-nums">{formatLevel(p.level)}</td>

@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "./_components/site-header";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Archivo variable avec l'axe de largeur : condensé pour les titres.
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+  axes: ["wdth"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
   subsets: ["latin"],
 });
 
@@ -21,24 +23,25 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
+    <html lang="fr" className={`${archivo.variable} ${jetbrains.variable} h-full`}>
+      <body className="flex min-h-full flex-col">
         <SiteHeader />
         {children}
-        <footer className="mx-auto w-full max-w-5xl px-6 py-8 text-sm opacity-60">
-          Projet open source sous licence GPL-3.0. Données XP et projets issues de{" "}
-          <a
-            href="https://github.com/lucas-ht/42calculator"
-            className="underline"
-            target="_blank"
-            rel="noreferrer"
-          >
-            42calculator
-          </a>
-          .
+        <footer className="mx-auto mt-24 w-full max-w-6xl px-4 md:px-8">
+          <div className="flex flex-wrap justify-between gap-4 border-t border-ink py-6">
+            <p className="label">42leets · GPL-3.0</p>
+            <p className="label text-muted">
+              Données XP et RNCP :{" "}
+              <a
+                href="https://github.com/lucas-ht/42calculator"
+                className="underline underline-offset-4 hover:text-ink"
+                target="_blank"
+                rel="noreferrer"
+              >
+                42calculator ↗
+              </a>
+            </p>
+          </div>
         </footer>
       </body>
     </html>

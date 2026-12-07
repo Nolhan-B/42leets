@@ -75,8 +75,8 @@ export function RncpPlanner({
     p.complete ? "✓ Obtenu" : p.completeWithPlan ? "◐ Avec ton plan" : "○ En cours";
 
   return (
-    <div className="flex flex-col gap-8">
-      <p className="text-sm opacity-70">
+    <div className="flex flex-col gap-12">
+      <p className="font-mono text-xs text-muted">
         {resolved.length > 0
           ? `Simulation avec les ${resolved.length} projets de ton plan du calculateur (niveau prévu : ${formatLevel(projectedLevel)}).${
               resolved.length > planned.size
@@ -86,7 +86,7 @@ export function RncpPlanner({
           : "Ajoute des projets dans le calculateur pour simuler ta progression."}
       </p>
 
-      <div role="tablist" aria-label="Titres RNCP" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Titres RNCP" className="grid gap-px border border-ink bg-ink sm:grid-cols-2 lg:grid-cols-4">
         {progresses.map((p) => (
           <button
             key={p.title.id}
@@ -94,32 +94,34 @@ export function RncpPlanner({
             type="button"
             aria-selected={p.title.id === selected.title.id}
             onClick={() => setSelectedId(p.title.id)}
-            className="flex flex-col items-start rounded-lg border border-foreground/15 px-4 py-2 text-left text-sm aria-selected:border-accent aria-selected:bg-foreground/5"
+            className="group flex flex-col items-start gap-2 bg-paper p-4 text-left transition-colors hover:grain-bg hover:text-on-grain aria-selected:bg-ink aria-selected:text-paper"
           >
-            <span className="text-xs uppercase opacity-60">{p.title.kind}</span>
-            <span className="font-medium">{p.title.name}</span>
-            <span className="text-xs opacity-70">{statusOf(p)}</span>
+            <span className="label opacity-70">{p.title.kind}</span>
+            <span className="font-display text-2xl">{p.title.name}</span>
+            <span className="label">{statusOf(p)}</span>
           </button>
         ))}
       </div>
 
-      <section className="flex flex-col gap-4" role="tabpanel">
-        <h2 className="text-xl font-semibold">
-          {selected.title.name} · {statusOf(selected)}
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+      <section className="flex flex-col gap-8" role="tabpanel">
+        <header className="flex flex-col gap-3 border-t border-ink pt-4">
+          <p className="label">
+            ({selected.title.kind}) {statusOf(selected)}
+          </p>
+          <h2 className="font-display text-5xl md:text-7xl">{selected.title.name}</h2>
+        </header>
+        <ul className="grid gap-px border border-rule bg-rule sm:grid-cols-2">
           {selected.requirements.map((r) => (
-            <li key={r.label} className="rounded-lg border border-foreground/15 p-4">
+            <li key={r.label} className="bg-paper p-4 md:p-5">
               <RequirementBar requirement={r} format={r.label === "Niveau" ? formatLevel : String} />
             </li>
           ))}
         </ul>
 
-        <h3 className="mt-4 text-lg font-semibold">Catégories</h3>
-        <p className="text-sm opacity-70">
-          Toutes les catégories ci-dessous doivent être remplies.
-        </p>
-        <div className="grid gap-4 md:grid-cols-2">
+        <header className="mt-6 flex flex-col gap-2">
+          <p className="label">(Catégories) toutes doivent être remplies</p>
+        </header>
+        <div className="grid gap-px border border-rule bg-rule md:grid-cols-2">
           {selected.options.map((option) => {
             const definition =
               selected.title.options.find((o) => o.name === option.name) ?? selected.title.suite;
@@ -152,20 +154,20 @@ function RequirementBar({
   const status = r.met ? "✓" : r.metWithPlan ? "◐" : "○";
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-between gap-2 text-sm">
+      <div className="flex justify-between gap-2 font-mono text-xs">
         <span>
           <span aria-hidden>{status} </span>
           {r.label}
         </span>
         <span className="tabular-nums">
           {format(r.current)}
-          {r.projected > r.current && <span className="opacity-60"> → {format(r.projected)}</span>}
-          <span className="opacity-60"> / {format(r.required)}</span>
+          {r.projected > r.current && <span className="text-muted"> → {format(r.projected)}</span>}
+          <span className="text-muted"> / {format(r.required)}</span>
         </span>
       </div>
       {/* Piste claire, part réelle pleine, part prévue en lavis. */}
       <div
-        className="relative h-2 overflow-hidden rounded-full bg-[var(--chart-wash)]"
+        className="relative h-2 overflow-hidden bg-[var(--chart-wash)]"
         role="meter"
         aria-label={r.label}
         aria-valuemin={0}
@@ -173,11 +175,11 @@ function RequirementBar({
         aria-valuenow={r.current}
       >
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-series)] opacity-40"
+          className="absolute inset-y-0 left-0 bg-[var(--chart-series)] opacity-40"
           style={{ width: `${ratio(r.projected)}%` }}
         />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-series)]"
+          className="absolute inset-y-0 left-0 bg-[var(--chart-series)]"
           style={{ width: `${ratio(r.current)}%` }}
         />
       </div>
@@ -200,30 +202,30 @@ function OptionCard({
 }) {
   const status = option.met ? "✓" : option.metWithPlan ? "◐" : "○";
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-foreground/15 p-4">
-      <h4 className="font-medium">
+    <article className="flex flex-col gap-4 bg-paper p-4 md:p-5">
+      <h3 className="font-display text-3xl">
         <span aria-hidden>{status} </span>
         {option.name}
-      </h4>
+      </h3>
       <RequirementBar requirement={option.projects} format={String} />
       {option.experience && <RequirementBar requirement={option.experience} format={formatXp} />}
-      <details className="text-sm">
-        <summary className="cursor-pointer opacity-70">
+      <details>
+        <summary className="label cursor-pointer text-muted hover:text-ink">
           {projectIds.length} projets éligibles
         </summary>
-        <ul className="mt-2 flex flex-wrap gap-1.5">
+        <ul className="mt-3 flex flex-wrap gap-1.5">
           {projectIds.map((id) => {
             const done = achievements.get(id)?.validated;
             const isPlanned = !done && (planned.get(id)?.grade ?? 0) > 0;
             return (
               <li
                 key={id}
-                className={`rounded border px-2 py-0.5 ${
+                className={`border px-2 py-0.5 font-mono text-xs ${
                   done
-                    ? "border-accent font-medium"
+                    ? "border-transparent grain-bg text-on-grain"
                     : isPlanned
-                      ? "border-dashed border-accent"
-                      : "border-foreground/15 opacity-70"
+                      ? "border-dashed border-ink"
+                      : "border-rule text-muted"
                 }`}
               >
                 {done ? "✓ " : isPlanned ? "◐ " : ""}

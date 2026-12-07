@@ -14,7 +14,7 @@ export function LoginError() {
   const message = MESSAGES[params.get("error") ?? ""];
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-lg border border-foreground/20 px-4 py-3 text-sm">
+    <p role="alert" className="grain-bg px-4 py-3 font-mono text-sm text-on-grain">
       ⚠ {message}
     </p>
   );
