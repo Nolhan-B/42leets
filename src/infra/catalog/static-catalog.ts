@@ -29,3 +29,8 @@ export function getXpProjects(): CatalogProject[] {
     .map(({ id, name, difficulty }) => ({ id, name, difficulty }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Nom de chaque projet du catalogue, piscines et modules compris. */
+export function getProjectNames(): Record<number, string> {
+  return Object.fromEntries(projectsData.projects.map((p) => [p.id, p.name]));
+}

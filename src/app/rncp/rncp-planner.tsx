@@ -1,0 +1,234 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  type Achievement,
+  type OptionProgress,
+  type PlannedScore,
+  type Requirement,
+  type RncpRules,
+  type RncpTitle,
+  titleProgress,
+} from "@/domain/rncp/rncp";
+import { LevelTable, type LevelThreshold } from "@/domain/xp/level-table";
+import { simulateProgression } from "@/domain/xp/simulation";
+import type { CatalogProject } from "@/infra/catalog/static-catalog";
+import { formatLevel, formatXp } from "../_components/format";
+import { resolvePlan } from "../calculator/resolve-plan";
+import { useStoredPlan } from "../calculator/use-stored-plan";
+
+interface RncpPlannerProps {
+  titles: RncpTitle[];
+  rules: RncpRules;
+  thresholds: LevelThreshold[];
+  projects: CatalogProject[];
+  projectNames: Record<number, string>;
+  student: {
+    level: number;
+    events: number;
+    achievements: [number, Achievement][];
+  };
+}
+
+export function RncpPlanner({
+  titles,
+  rules,
+  thresholds,
+  projects,
+  projectNames,
+  student,
+}: RncpPlannerProps) {
+  const [plan] = useStoredPlan();
+  const [selectedId, setSelectedId] = useState(titles[0]?.id);
+
+  const table = useMemo(() => new LevelTable(thresholds), [thresholds]);
+  const projectsById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  const achievements = useMemo(() => new Map(student.achievements), [student.achievements]);
+
+  // Le plan du calculateur sert de simulation : son point de départ est le
+  // niveau réel, pas celui saisi à la main.
+  const resolved = resolvePlan(plan, projectsById);
+  const projectedLevel = simulateProgression(
+    table,
+    Math.min(student.level, table.maxLevel),
+    resolved.map((r) => r.planned),
+  ).finalLevel;
+  const planned = new Map<number, PlannedScore>(
+    plan.entries.flatMap((e) =>
+      e.kind === "catalog" ? [[e.projectId, { grade: e.grade, coalitionBonus: e.coalitionBonus }]] : [],
+    ),
+  );
+
+  const progresses = titles.map((title) =>
+    titleProgress(title, rules, {
+      level: student.level,
+      projectedLevel,
+      events: student.events,
+      achievements,
+      planned,
+      experienceOf: (id) => projectsById.get(id)?.difficulty ?? 0,
+    }),
+  );
+  const selected = progresses.find((p) => p.title.id === selectedId) ?? progresses[0];
+
+  const statusOf = (p: (typeof progresses)[number]) =>
+    p.complete ? "✓ Obtenu" : p.completeWithPlan ? "◐ Avec ton plan" : "○ En cours";
+
+  return (
+    <div className="flex flex-col gap-8">
+      <p className="text-sm opacity-70">
+        {planned.size > 0
+          ? `Simulation avec les ${planned.size} projets de ton plan du calculateur (niveau prévu : ${formatLevel(projectedLevel)}).`
+          : "Ajoute des projets dans le calculateur pour simuler ta progression."}
+      </p>
+
+      <div role="tablist" aria-label="Titres RNCP" className="flex flex-wrap gap-2">
+        {progresses.map((p) => (
+          <button
+            key={p.title.id}
+            role="tab"
+            type="button"
+            aria-selected={p.title.id === selected.title.id}
+            onClick={() => setSelectedId(p.title.id)}
+            className="flex flex-col items-start rounded-lg border border-foreground/15 px-4 py-2 text-left text-sm aria-selected:border-accent aria-selected:bg-foreground/5"
+          >
+            <span className="text-xs uppercase opacity-60">{p.title.kind}</span>
+            <span className="font-medium">{p.title.name}</span>
+            <span className="text-xs opacity-70">{statusOf(p)}</span>
+          </button>
+        ))}
+      </div>
+
+      <section className="flex flex-col gap-4" role="tabpanel">
+        <h2 className="text-xl font-semibold">
+          {selected.title.name} · {statusOf(selected)}
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {selected.requirements.map((r) => (
+            <li key={r.label} className="rounded-lg border border-foreground/15 p-4">
+              <RequirementBar requirement={r} format={r.label === "Niveau" ? formatLevel : String} />
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="mt-4 text-lg font-semibold">Catégories</h3>
+        <p className="text-sm opacity-70">
+          Toutes les catégories ci-dessous doivent être remplies.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {selected.options.map((option) => {
+            const definition =
+              selected.title.options.find((o) => o.name === option.name) ?? selected.title.suite;
+            return (
+              <OptionCard
+                key={option.name}
+                option={option}
+                projectIds={definition.projectIds}
+                projectNames={projectNames}
+                achievements={achievements}
+                planned={planned}
+              />
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function RequirementBar({
+  requirement: r,
+  format,
+}: {
+  requirement: Requirement;
+  format: (value: number) => string;
+}) {
+  const ratio = (value: number) =>
+    r.required === 0 ? 100 : Math.min(100, (value / r.required) * 100);
+  const status = r.met ? "✓" : r.metWithPlan ? "◐" : "○";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex justify-between gap-2 text-sm">
+        <span>
+          <span aria-hidden>{status} </span>
+          {r.label}
+        </span>
+        <span className="tabular-nums">
+          {format(r.current)}
+          {r.projected > r.current && <span className="opacity-60"> → {format(r.projected)}</span>}
+          <span className="opacity-60"> / {format(r.required)}</span>
+        </span>
+      </div>
+      {/* Piste claire, part réelle pleine, part prévue en lavis. */}
+      <div
+        className="relative h-2 overflow-hidden rounded-full bg-[var(--chart-wash)]"
+        role="meter"
+        aria-label={r.label}
+        aria-valuemin={0}
+        aria-valuemax={r.required}
+        aria-valuenow={r.current}
+      >
+        <div
+          className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-series)] opacity-40"
+          style={{ width: `${ratio(r.projected)}%` }}
+        />
+        <div
+          className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-series)]"
+          style={{ width: `${ratio(r.current)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function OptionCard({
+  option,
+  projectIds,
+  projectNames,
+  achievements,
+  planned,
+}: {
+  option: OptionProgress;
+  projectIds: number[];
+  projectNames: Record<number, string>;
+  achievements: ReadonlyMap<number, Achievement>;
+  planned: ReadonlyMap<number, PlannedScore>;
+}) {
+  const status = option.met ? "✓" : option.metWithPlan ? "◐" : "○";
+  return (
+    <article className="flex flex-col gap-3 rounded-lg border border-foreground/15 p-4">
+      <h4 className="font-medium">
+        <span aria-hidden>{status} </span>
+        {option.name}
+      </h4>
+      <RequirementBar requirement={option.projects} format={String} />
+      {option.experience && <RequirementBar requirement={option.experience} format={formatXp} />}
+      <details className="text-sm">
+        <summary className="cursor-pointer opacity-70">
+          {projectIds.length} projets éligibles
+        </summary>
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {projectIds.map((id) => {
+            const done = achievements.get(id)?.validated;
+            const isPlanned = !done && (planned.get(id)?.grade ?? 0) > 0;
+            return (
+              <li
+                key={id}
+                className={`rounded border px-2 py-0.5 ${
+                  done
+                    ? "border-accent font-medium"
+                    : isPlanned
+                      ? "border-dashed border-accent"
+                      : "border-foreground/15 opacity-70"
+                }`}
+              >
+                {done ? "✓ " : isPlanned ? "◐ " : ""}
+                {projectNames[id] ?? `Projet ${id}`}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </article>
+  );
+}

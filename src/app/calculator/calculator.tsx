@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { LevelTable, type LevelThreshold } from "@/domain/xp/level-table";
-import { simulateProgression, type PlannedProject } from "@/domain/xp/simulation";
+import { simulateProgression } from "@/domain/xp/simulation";
 import type { CatalogProject } from "@/infra/catalog/static-catalog";
 import { entryKey, type StoredPlanEntry } from "@/infra/plan-storage";
 import { CustomProjectForm } from "./custom-project-form";
 import { formatLevel, formatXp } from "../_components/format";
 import { PlanRow } from "./plan-row";
+import { resolvePlan } from "./resolve-plan";
 import { useStoredPlan } from "./use-stored-plan";
 
 interface CalculatorProps {
@@ -15,11 +16,6 @@ interface CalculatorProps {
   projects: CatalogProject[];
   /** Étudiant connecté : niveau à reprendre et projets déjà validés. */
   student: { level: number; validatedProjectIds: number[] } | null;
-}
-
-interface Row {
-  entry: StoredPlanEntry;
-  planned: PlannedProject;
 }
 
 const MAX_SEARCH_RESULTS = 8;
@@ -40,21 +36,7 @@ export function Calculator({ thresholds, projects, student }: CalculatorProps) {
 
   const startLevel = clamp(plan.startLevel, 0, table.maxLevel);
 
-  // Les projets du catalogue qui n'existent plus sont ignorés.
-  const rows: Row[] = plan.entries.flatMap((entry): Row[] => {
-    const base = {
-      key: entryKey(entry),
-      grade: entry.grade,
-      coalitionBonus: entry.coalitionBonus,
-    };
-    if (entry.kind === "custom") {
-      return [{ entry, planned: { ...base, name: entry.name, difficulty: entry.experience } }];
-    }
-    const project = projectsById.get(entry.projectId);
-    return project
-      ? [{ entry, planned: { ...base, name: project.name, difficulty: project.difficulty } }]
-      : [];
-  });
+  const rows = resolvePlan(plan, projectsById);
   const result = simulateProgression(
     table,
     startLevel,
