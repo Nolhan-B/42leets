@@ -1,4 +1,6 @@
 export const FORTY_TWO_API_URL = "https://api.intra.42.fr";
+/** L'intra est derrière Cloudflare : un client identifiable passe mieux que « node ». */
+export const USER_AGENT = "42leets/1.0 (+https://github.com/Nolhan-B/42leets)";
 
 export type Query = Record<string, string | number | boolean>;
 
@@ -111,7 +113,7 @@ export class FortyTwoApiClient {
     for (let attempt = 0; ; attempt++) {
       await this.waitForSlot();
       const response = await this.fetchFn(url, {
-        headers: { Authorization: `Bearer ${this.accessToken}` },
+        headers: { Authorization: `Bearer ${this.accessToken}`, "User-Agent": USER_AGENT },
         cache: "no-store",
       });
       if (response.ok) return response;

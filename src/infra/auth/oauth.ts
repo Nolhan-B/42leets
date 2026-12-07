@@ -1,4 +1,5 @@
 import { FortyTwo, generateState } from "arctic";
+import { USER_AGENT } from "../forty-two/api-client";
 
 const TOKEN_URL = "https://api.intra.42.fr/oauth/token";
 const SCOPES = ["public"];
@@ -53,6 +54,7 @@ export async function exchangeCode(
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
+      "User-Agent": USER_AGENT,
     },
     body: new URLSearchParams({
       grant_type: "authorization_code",
@@ -96,7 +98,7 @@ export async function refreshTokens(
   try {
     response = await fetchFn(TOKEN_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
       body: new URLSearchParams({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
