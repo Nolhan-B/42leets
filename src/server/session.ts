@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import type { OAuthTokens } from "@/infra/auth/oauth";
 import { FortyTwoApiClient } from "@/infra/forty-two/api-client";
 import { FortyTwoApiGateway } from "@/infra/forty-two/gateway";
-import { sessionPassword } from "./config";
+import { isAuthConfigured, sessionPassword } from "./config";
 import {
   type AuthenticatedSession,
   type SessionData,
@@ -40,6 +40,7 @@ export function applyTokens(session: IronSession<SessionData>, tokens: OAuthToke
 
 /** Utilisateur connecté, sans redirection (en-tête, pages publiques). */
 export async function currentUser(): Promise<AuthenticatedSession | null> {
+  if (!isAuthConfigured()) return null;
   const state = sessionState(await getSession(), Date.now());
   return state.status === "active" ? state.session : null;
 }

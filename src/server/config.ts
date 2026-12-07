@@ -21,6 +21,16 @@ export function oauthConfig(): OAuthConfig {
   };
 }
 
+/** Faux tant que le .env n'est pas rempli : le site reste utilisable sans connexion. */
+export function isAuthConfigured(): boolean {
+  return Boolean(
+    process.env.FORTYTWO_CLIENT_ID &&
+      process.env.FORTYTWO_CLIENT_SECRET &&
+      process.env.FORTYTWO_REDIRECT_URI &&
+      process.env.SESSION_SECRET,
+  );
+}
+
 export function sessionPassword(): string {
   const password = required("SESSION_SECRET");
   if (password.length < 32) {

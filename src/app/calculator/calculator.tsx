@@ -6,13 +6,15 @@ import { simulateProgression, type PlannedProject } from "@/domain/xp/simulation
 import type { CatalogProject } from "@/infra/catalog/static-catalog";
 import { entryKey, type StoredPlanEntry } from "@/infra/plan-storage";
 import { CustomProjectForm } from "./custom-project-form";
-import { formatLevel, formatXp } from "./format";
+import { formatLevel, formatXp } from "../_components/format";
 import { PlanRow } from "./plan-row";
 import { useStoredPlan } from "./use-stored-plan";
 
 interface CalculatorProps {
   thresholds: LevelThreshold[];
   projects: CatalogProject[];
+  /** Étudiant connecté : niveau à reprendre et projets déjà validés. */
+  student: { level: number; validatedProjectIds: number[] } | null;
 }
 
 interface Row {
@@ -27,7 +29,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-export function Calculator({ thresholds, projects }: CalculatorProps) {
+export function Calculator({ thresholds, projects, student }: CalculatorProps) {
   const table = useMemo(() => new LevelTable(thresholds), [thresholds]);
   const projectsById = useMemo(
     () => new Map(projects.map((p) => [p.id, p])),
@@ -59,6 +61,7 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
     rows.map((r) => r.planned),
   );
 
+  const validatedIds = new Set(student?.validatedProjectIds ?? []);
   const plannedIds = new Set(
     plan.entries.flatMap((e) => (e.kind === "catalog" ? [e.projectId] : [])),
   );
@@ -111,6 +114,17 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
             }}
             className="bg-transparent text-2xl font-semibold outline-none"
           />
+          {student && Math.abs(student.level - startLevel) > 0.001 && (
+            <button
+              type="button"
+              onClick={() =>
+                setPlan({ ...plan, startLevel: clamp(student.level, 0, table.maxLevel) })
+              }
+              className="w-fit text-sm text-accent hover:underline"
+            >
+              Reprendre mon niveau ({formatLevel(student.level)})
+            </button>
+          )}
         </label>
         <Stat label="XP gagnée" value={`+${formatXp(result.totalExperienceGained)}`} />
         <Stat label="Niveau final" value={formatLevel(result.finalLevel)} />
@@ -145,7 +159,12 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
                   }}
                   className="flex w-full justify-between px-4 py-2 text-left hover:bg-foreground/5"
                 >
-                  <span>{p.name}</span>
+                  <span>
+                    {p.name}
+                    {validatedIds.has(p.id) && (
+                      <span className="ml-2 text-xs opacity-60">déjà validé</span>
+                    )}
+                  </span>
                   <span className="opacity-60">{formatXp(p.difficulty)} XP</span>
                 </button>
               </li>

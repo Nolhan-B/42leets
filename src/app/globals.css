@@ -3,6 +3,12 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Graphiques : une seule série, teinte d'accent + axes discrets. */
+  --chart-series: #257de0;
+  --chart-wash: rgb(37 125 224 / 0.1);
+  --chart-grid: #e5e5e5;
+  --chart-text: #666666;
+  --chart-surface: #ffffff;
 }
 
 @theme inline {
@@ -10,12 +16,18 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-accent: var(--chart-series);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --chart-series: #338ced;
+    --chart-wash: rgb(51 140 237 / 0.1);
+    --chart-grid: #2a2a2a;
+    --chart-text: #9c9c9c;
+    --chart-surface: #0a0a0a;
   }
 }
 

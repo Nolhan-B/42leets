@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { type NextRequest, NextResponse } from "next/server";
+import { connection, type NextRequest, NextResponse } from "next/server";
 import { exchangeCode } from "@/infra/auth/oauth";
 import { FortyTwoApiClient } from "@/infra/forty-two/api-client";
 import { FortyTwoApiGateway } from "@/infra/forty-two/gateway";
@@ -8,6 +8,7 @@ import { applyTokens, getSession, safeNextPath } from "@/server/session";
 
 /** Retour de l'intra : vérifie l'état, échange le code et ouvre la session. */
 export async function GET(request: NextRequest) {
+  await connection();
   const params = request.nextUrl.searchParams;
   const store = await cookies();
   const expectedState = store.get("oauth_state")?.value;

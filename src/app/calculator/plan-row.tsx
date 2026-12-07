@@ -9,7 +9,7 @@ import {
 import { MAX_GRADE, MIN_GRADE } from "@/domain/xp/project-experience";
 import type { SimulationStep } from "@/domain/xp/simulation";
 import type { StoredPlanEntry } from "@/infra/plan-storage";
-import { formatLevel, formatXp } from "./format";
+import { formatLevel, formatXp } from "../_components/format";
 
 interface PlanRowProps {
   entry: StoredPlanEntry;

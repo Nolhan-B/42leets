@@ -1,10 +1,11 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { connection, type NextRequest, NextResponse } from "next/server";
 import { refreshTokens } from "@/infra/auth/oauth";
 import { oauthConfig } from "@/server/config";
 import { applyTokens, getSession, safeNextPath } from "@/server/session";
 
 /** Renouvelle le token expiré puis renvoie vers la page demandée. */
 export async function GET(request: NextRequest) {
+  await connection();
   const next = safeNextPath(request.nextUrl.searchParams.get("next"));
   const session = await getSession();
 
