@@ -102,7 +102,8 @@ function plannedExperience(input: RncpInput, projectId: number): number {
   if (input.achievements.get(projectId)?.validated) return 0;
   const plan = input.planned.get(projectId);
   if (!plan || plan.grade <= 0) return 0;
-  return projectExperience(input.experienceOf(projectId), plan.grade, plan.coalitionBonus);
+  const grade = Math.min(plan.grade, MAX_GRADE);
+  return projectExperience(input.experienceOf(projectId), grade, plan.coalitionBonus);
 }
 
 function isValidated(input: RncpInput, projectId: number): boolean {
