@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectAttempt } from "../student/student";
 import { LevelTable } from "../xp/level-table";
-import { rebuildXpHistory } from "./xp-history";
+import { levelAt, rebuildXpHistory } from "./xp-history";
 
 // Barème fictif : niveau 0 = 0 XP, 1 = 1000, 2 = 3000, 3 = 6000.
 const table = new LevelTable([
@@ -106,5 +106,33 @@ describe("rebuildXpHistory", () => {
   it("plafonne le niveau au maximum du barème", () => {
     const history = rebuildXpHistory([attempt({ projectId: 3, finalMark: 125 })], new Map([[3, 100_000]]), table);
     expect(history[0].level).toBe(3);
+  });
+});
+
+describe("levelAt", () => {
+  const point = (date: string, level: number) => ({
+    date,
+    projectName: "p",
+    experienceGained: 0,
+    totalExperience: 0,
+    level,
+  });
+  const points = [point("2026-01-10T00:00:00Z", 1), point("2026-03-01T00:00:00Z", 2.5)];
+
+  it("vaut 0 avant la première validation", () => {
+    expect(levelAt(points, Date.parse("2026-01-09T23:59:59Z"))).toBe(0);
+  });
+
+  it("prend le niveau d'une validation à l'instant exact", () => {
+    expect(levelAt(points, Date.parse("2026-01-10T00:00:00Z"))).toBe(1);
+  });
+
+  it("garde le dernier niveau atteint entre deux validations et après la dernière", () => {
+    expect(levelAt(points, Date.parse("2026-02-15T00:00:00Z"))).toBe(1);
+    expect(levelAt(points, Date.parse("2027-01-01T00:00:00Z"))).toBe(2.5);
+  });
+
+  it("vaut 0 sans aucun point", () => {
+    expect(levelAt([], Date.now())).toBe(0);
   });
 });

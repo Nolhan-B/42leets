@@ -2,11 +2,16 @@ import type { PeerProfile, PeerStudent } from "@/application/load-peer";
 import type { Profile } from "@/application/load-profile";
 import { compareProjects } from "@/domain/stats/comparison";
 import { toDay } from "@/domain/stats/dates";
-import { summarizeLogtime } from "@/domain/stats/logtime";
+import { logtimeHeatmap, summarizeLogtime } from "@/domain/stats/logtime";
+import { rebuildXpHistory } from "@/domain/stats/xp-history";
+import { LevelTable } from "@/domain/xp/level-table";
+import { getLevelThresholds, getXpProjects } from "@/infra/catalog/static-catalog";
 import type { Coalition } from "@/domain/student/student";
 import { formatDate, formatDuration, formatLevel, formatXp } from "../_components/format";
 import { Avatar } from "../_components/avatar";
+import { LogtimeHeatmap } from "../_components/logtime-heatmap";
 import { SectionTitle } from "../_components/ui";
+import { CompareLevelChart } from "./compare-level-chart";
 
 interface Metric {
   label: string;
@@ -26,6 +31,10 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
   const projects = compareProjects(me.student.projects, peer.student.projects);
   const validatedCount = (s: PeerStudent) => s.projects.filter((p) => p.validated).length;
   const them = peer.student.login;
+  const table = new LevelTable(getLevelThresholds());
+  const xpByProject = new Map(getXpProjects().map((p) => [p.id, p.difficulty]));
+  const myHistory = rebuildXpHistory(me.student.projects, xpByProject, table);
+  const theirHistory = rebuildXpHistory(peer.student.projects, xpByProject, table);
 
   const metrics: Metric[] = [
     { label: "Niveau", mine: me.student.level, theirs: peer.student.level, format: formatLevel },
@@ -89,8 +98,33 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
       </section>
 
       <section className="flex flex-col gap-8">
+        <SectionTitle index={2} label="XP reconstituée" title="Courbes" />
+        <CompareLevelChart mine={myHistory} theirs={theirHistory} them={them} />
+        <p className="font-mono text-xs text-muted">
+          Niveaux recalculés depuis les projets validés, sans bonus coalition : ils peuvent
+          s&apos;écarter un peu des niveaux réels.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-8">
+        <SectionTitle index={3} label="Un an de logtime" title="Présence" />
+        <div className="flex flex-col gap-3">
+          <p className="label">Toi</p>
+          <LogtimeHeatmap weeks={logtimeHeatmap(me.logtime, today)} />
+        </div>
+        <div className="flex flex-col gap-3">
+          <p className="label">{them}</p>
+          {peer.logtime ? (
+            <LogtimeHeatmap weeks={logtimeHeatmap(peer.logtime, today)} />
+          ) : (
+            <p className="font-mono text-xs text-muted">Logtime indisponible pour {them}.</p>
+          )}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-8">
         <SectionTitle
-          index={2}
+          index={4}
           label={`${projects.shared.length} en commun`}
           title="Projets"
           accent="communs"

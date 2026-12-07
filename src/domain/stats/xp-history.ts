@@ -53,3 +53,16 @@ export function rebuildXpHistory(
     };
   });
 }
+
+/**
+ * Niveau atteint à un instant donné (en ms) : celui du dernier projet validé
+ * avant ou à cet instant, 0 avant le premier. `points` doit être trié par date.
+ */
+export function levelAt(points: readonly XpHistoryPoint[], time: number): number {
+  let level = 0;
+  for (const point of points) {
+    if (Date.parse(point.date) > time) break;
+    level = point.level;
+  }
+  return level;
+}
