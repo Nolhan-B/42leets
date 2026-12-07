@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeFetch, type Responder } from "../testing/fake-fetch";
-import { refreshTokens, type OAuthConfig } from "./oauth";
+import { exchangeCode, refreshTokens, type OAuthConfig } from "./oauth";
 
 const config: OAuthConfig = {
   clientId: "my-id",
@@ -71,5 +71,52 @@ describe("refreshTokens", () => {
       name: "RefreshError",
       status: null,
     });
+  });
+});
+
+describe("exchangeCode", () => {
+  function exchange(reply: Responder) {
+    const fake = new FakeFetch([reply]);
+    return { fake, result: exchangeCode(config, "the-code", fake.fetch, () => NOW) };
+  }
+
+  it("poste le code et les identifiants de l'app vers l'endpoint OAuth de 42", async () => {
+    const { fake, result } = exchange({
+      body: { access_token: "a", refresh_token: "r", expires_in: 7200 },
+    });
+    await result;
+    const call = fake.calls[0];
+    expect(call.method).toBe("POST");
+    expect(call.url.href).toBe("https://api.intra.42.fr/oauth/token");
+    expect(Object.fromEntries(new URLSearchParams(call.body ?? ""))).toEqual({
+      grant_type: "authorization_code",
+      code: "the-code",
+      redirect_uri: "https://app.test/callback",
+      client_id: "my-id",
+      client_secret: "my-secret",
+    });
+  });
+
+  it("renvoie les tokens avec l'expiration calculée", async () => {
+    const { result } = exchange({ body: { access_token: "a", refresh_token: "r", expires_in: 60 } });
+    expect(await result).toEqual({ accessToken: "a", refreshToken: "r", expiresAt: NOW + 60_000 });
+  });
+
+  it("met refreshToken à null quand l'intra n'en donne pas", async () => {
+    const { result } = exchange({ body: { access_token: "a", expires_in: 60 } });
+    expect((await result).refreshToken).toBeNull();
+  });
+
+  it("lève une CodeExchangeError avec le statut et le début de la réponse", async () => {
+    const { result } = exchange({ status: 403, body: { error: "forbidden", padding: "x".repeat(500) } });
+    const error = await result.catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: "CodeExchangeError", status: 403 });
+    expect((error as { detail: string }).detail).toMatch(/^\{"error":"forbidden"/);
+    expect((error as { detail: string }).detail).toHaveLength(300);
+  });
+
+  it("lève une erreur sans access_token", async () => {
+    const { result } = exchange({ body: { expires_in: 60 } });
+    await expect(result).rejects.toThrow(/inattendue/);
   });
 });

@@ -30,13 +30,58 @@ export function createAuthorization(config: OAuthConfig): { url: URL; state: str
   return { url: provider.createAuthorizationURL(state, SCOPES), state };
 }
 
-export async function exchangeCode(config: OAuthConfig, code: string): Promise<OAuthTokens> {
-  const provider = new FortyTwo(config.clientId, config.clientSecret, config.redirectUri);
-  const tokens = await provider.validateAuthorizationCode(code);
+/** Échec de l'échange du code ; `detail` reprend le début de la réponse de l'intra. */
+export class CodeExchangeError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(`Échange du code refusé (${status}) : ${detail}`);
+    this.name = "CodeExchangeError";
+  }
+}
+
+/** Requête faite à la main plutôt qu'avec arctic, qui masque le corps des erreurs. */
+export async function exchangeCode(
+  config: OAuthConfig,
+  code: string,
+  fetchFn: typeof fetch = fetch,
+  now: () => number = Date.now,
+): Promise<OAuthTokens> {
+  const response = await fetchFn(TOKEN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: config.redirectUri,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+    }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new CodeExchangeError(response.status, text.replace(/\s+/g, " ").slice(0, 300));
+  }
+  return parseTokens((await response.json()) as Record<string, unknown>, null, now);
+}
+
+function parseTokens(
+  data: Record<string, unknown>,
+  previousRefresh: string | null,
+  now: () => number,
+): OAuthTokens {
+  if (typeof data.access_token !== "string" || typeof data.expires_in !== "number") {
+    throw new Error("Réponse de token inattendue");
+  }
   return {
-    accessToken: tokens.accessToken(),
-    refreshToken: tokens.hasRefreshToken() ? tokens.refreshToken() : null,
-    expiresAt: tokens.accessTokenExpiresAt().getTime(),
+    accessToken: data.access_token,
+    refreshToken: typeof data.refresh_token === "string" ? data.refresh_token : previousRefresh,
+    expiresAt: now() + data.expires_in * 1000,
   };
 }
 
@@ -66,13 +111,5 @@ export async function refreshTokens(
   if (!response.ok) {
     throw new RefreshError(response.status);
   }
-  const data = (await response.json()) as Record<string, unknown>;
-  if (typeof data.access_token !== "string" || typeof data.expires_in !== "number") {
-    throw new Error("Réponse de refresh inattendue");
-  }
-  return {
-    accessToken: data.access_token,
-    refreshToken: typeof data.refresh_token === "string" ? data.refresh_token : refreshToken,
-    expiresAt: now() + data.expires_in * 1000,
-  };
+  return parseTokens((await response.json()) as Record<string, unknown>, refreshToken, now);
 }
