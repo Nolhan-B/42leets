@@ -2,9 +2,12 @@
 
 Statistiques et outils pour les étudiants de 42, avec connexion par le compte de l'intra.
 
+- **Mes stats** : niveau, blackhole, wallet, points de correction, heatmap de présence sur un an (série, record, total par mois), évaluations faites et reçues, courbe de niveau reconstituée, et ta vitesse sur chaque projet (de l'inscription à la validation) comparée à la durée moyenne.
+- **Comparer** : tes stats à côté de celles d'un autre étudiant (niveau, logtime, évaluations, projets validés), vos projets en commun et qui les a validés en premier.
 - **Calculateur d'XP** : niveau atteint après tes prochains projets, avec note (jusqu'à 125), bonus coalition et projets ajoutés à la main. Le plan est sauvegardé dans le navigateur.
-- **Mes stats** : niveau, blackhole, wallet, points de correction, présence au campus (par semaine, série, record), évaluations faites et reçues, courbe de niveau reconstituée.
-- **RNCP** : progression vers les titres RNCP 6 et 7, réelle et simulée avec le plan du calculateur.
+- **RNCP** : progression vers les titres RNCP 6 et 7. Clique sur un projet d'une catégorie pour l'ajouter à la simulation et voir le niveau atteint ; le plan est partagé avec le calculateur.
+
+Thème clair ou sombre au choix (bouton dans l'en-tête), sinon celui du système.
 
 ## Lancer en local
 
