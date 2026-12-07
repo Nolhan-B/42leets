@@ -44,8 +44,9 @@ const globalForCache = globalThis as unknown as { __42leetsCache?: Cache };
 
 export function cache(): Cache {
   if (!globalForCache.__42leetsCache) {
-    const url = process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    // L'intégration Upstash de Vercel expose les mêmes valeurs sous les noms KV_*.
+    const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
     if (url && token) {
       globalForCache.__42leetsCache = UpstashCache.fromEnv(url, token);
     } else {
