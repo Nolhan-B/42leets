@@ -74,6 +74,42 @@ describe("FortyTwoApiGateway", () => {
     expect(await gateway.getRecentEvaluationsGiven(7, 10)).toEqual([]);
   });
 
+  it("getRecentEvaluationsReceived interroge as_corrected, les `limit` plus récentes, et mappe", async () => {
+    const { fake, gateway } = setup([
+      {
+        body: [
+          {
+            final_mark: 80,
+            begin_at: "2026-12-01T00:00:00Z",
+            filled_at: "2026-12-01T00:20:00Z",
+            flag: { name: "Ok" },
+            corrector: { login: "bob" },
+            correcteds: [{ login: "jdupont" }],
+          },
+        ],
+      },
+    ]);
+    const evaluations = await gateway.getRecentEvaluationsReceived(7, 50);
+    expect(evaluations).toEqual([
+      {
+        finalMark: 80,
+        beginAt: "2026-12-01T00:00:00Z",
+        flag: "Ok",
+        filledAt: "2026-12-01T00:20:00Z",
+        corrector: "bob",
+        correcteds: ["jdupont"],
+      },
+    ]);
+    expect(fake.paths).toEqual(["/v2/users/7/scale_teams/as_corrected"]);
+    expect(fake.calls[0].url.searchParams.get("page[size]")).toBe("50");
+    expect(fake.calls[0].url.searchParams.get("sort")).toBe("-begin_at");
+  });
+
+  it("getRecentEvaluationsReceived renvoie une liste vide si la réponse n'est pas un tableau", async () => {
+    const { gateway } = setup([{ body: { error: "x" } }]);
+    expect(await gateway.getRecentEvaluationsReceived(7, 10)).toEqual([]);
+  });
+
 
   it("envoie le token du client à chaque appel", async () => {
     const { fake, gateway } = setup([{ body: { id: 1, login: "a" } }]);

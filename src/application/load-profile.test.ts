@@ -144,4 +144,52 @@ describe("loadProfile", () => {
     await expect(loadProfile(gateway, cache, 42, { now: NOW })).rejects.toThrow("API en panne");
     expect(await cache.get(profileCacheKey(42))).toBeNull();
   });
+
+  it("charge l'échantillon d'évaluations reçues avec la taille prévue", async () => {
+    const { cache, gateway } = setup();
+    const profile = await loadProfile(gateway, cache, 42, { now: NOW });
+    expect(gateway.calls.find((c) => c.method === "getRecentEvaluationsReceived")?.args).toEqual([
+      42,
+      RECENT_EVALUATIONS_SAMPLE,
+    ]);
+    expect(profile.evaluations.recentReceived).toEqual(gateway.recentReceived);
+  });
+
+  it("met les évaluations reçues dans le cache et les restitue sans nouvel appel", async () => {
+    const { cache, gateway } = setup();
+    await loadProfile(gateway, cache, 42, { now: NOW });
+    const cached = await cache.get<Profile>(profileCacheKey(42));
+    expect(cached?.evaluations.recentReceived).toEqual(gateway.recentReceived);
+    gateway.recentReceived = [];
+    const again = await loadProfile(gateway, cache, 42, { now: NOW });
+    expect(again.evaluations.recentReceived).toHaveLength(1);
+    expect(gateway.count("getRecentEvaluationsReceived")).toBe(1);
+  });
+
+  it("relit les évaluations reçues avec refresh", async () => {
+    const { cache, gateway } = setup();
+    await loadProfile(gateway, cache, 42, { now: NOW });
+    gateway.recentReceived = [];
+    const refreshed = await loadProfile(gateway, cache, 42, { now: NOW, refresh: true });
+    expect(refreshed.evaluations.recentReceived).toEqual([]);
+  });
+
+  it("utilise la clé de cache versionnée profile:v3", () => {
+    expect(profileCacheKey(42)).toBe("profile:v3:42");
+  });
+
+  it("ignore un ancien profil mis en cache sous la clé v2", async () => {
+    const { cache, gateway } = setup();
+    await cache.set("profile:v2:42", { student: gateway.me }, 60);
+    const profile = await loadProfile(gateway, cache, 42, { now: NOW });
+    expect(profile.evaluations.recentReceived).toEqual(gateway.recentReceived);
+    expect(gateway.count("getMe")).toBe(1);
+  });
+
+  it("propage l'échec du chargement des évaluations reçues sans rien mettre en cache", async () => {
+    const { cache, gateway } = setup();
+    gateway.failing.add("getRecentEvaluationsReceived");
+    await expect(loadProfile(gateway, cache, 42, { now: NOW })).rejects.toThrow(/en échec/);
+    expect(await cache.get(profileCacheKey(42))).toBeNull();
+  });
 });
