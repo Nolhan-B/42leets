@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { Achievement } from "@/domain/rncp/rncp";
-import { getRncpRules, getRncpTitles, RNCP_RULES_CHECKED_AT } from "@/infra/catalog/rncp-catalog";
-import { getLevelThresholds, getProjectNames, getXpProjects } from "@/infra/catalog/static-catalog";
+import {
+  getRncpRules,
+  getRncpTitles,
+  RNCP_RULES_CHECKED_AT,
+} from "@/infra/catalog/rncp-catalog";
+import {
+  getLevelThresholds,
+  getPlannableProjects,
+  getProjectNames,
+} from "@/infra/catalog/static-catalog";
 import { profileForPage } from "@/server/profile";
 import { requireUser } from "@/server/session";
 import { formatDate } from "../_components/format";
@@ -23,10 +31,15 @@ export default function RncpPage() {
       <header>
         <p className="max-w-2xl text-lg">
           Où tu en es pour chaque titre, et ce qui manque. Règles vérifiées le{" "}
-          {formatDate(RNCP_RULES_CHECKED_AT)} : en cas de doute, l&apos;intra fait foi.
+          {formatDate(RNCP_RULES_CHECKED_AT)} : en cas de doute, l&apos;intra
+          fait foi.
         </p>
       </header>
-      <Suspense fallback={<p className="label text-muted">Chargement de ta progression…</p>}>
+      <Suspense
+        fallback={
+          <p className="label text-muted">Chargement de ta progression…</p>
+        }
+      >
         <Planner />
       </Suspense>
     </main>
@@ -45,7 +58,7 @@ async function Planner() {
       titles={getRncpTitles()}
       rules={getRncpRules()}
       thresholds={getLevelThresholds()}
-      projects={getXpProjects()}
+      projects={getPlannableProjects()}
       projectNames={getProjectNames()}
       student={{ level: student.level, events: rncpEvents, achievements }}
     />
