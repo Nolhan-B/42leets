@@ -2,7 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { loadProfile, type Profile } from "@/application/load-profile";
-import { refreshTokens } from "@/infra/auth/oauth";
+import { RefreshError, refreshTokens } from "@/infra/auth/oauth";
 import { FortyTwoUnauthorizedError } from "@/infra/forty-two/api-client";
 import { cache, oauthConfig } from "./config";
 import {
@@ -11,7 +11,7 @@ import {
   gatewayFor,
   getSession,
 } from "./session";
-import { sessionState } from "./session-state";
+import { sessionState, shouldDestroySessionAfterRefreshFailure } from "./session-state";
 
 /**
  * Profil de l'étudiant connecté pour une page. Un token révoqué côté intra
@@ -48,7 +48,11 @@ export async function sessionForMutation(): Promise<AuthenticatedSession | null>
   try {
     applyTokens(session, await refreshTokens(oauthConfig(), session.refreshToken));
     await session.save();
-  } catch {
+  } catch (error) {
+    // Sur une panne passagère, on garde la session : l'appel suivant réessaiera.
+    if (error instanceof RefreshError && !shouldDestroySessionAfterRefreshFailure(error.status)) {
+      return null;
+    }
     session.destroy();
     return null;
   }

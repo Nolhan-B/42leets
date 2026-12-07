@@ -77,8 +77,12 @@ export function RncpPlanner({
   return (
     <div className="flex flex-col gap-8">
       <p className="text-sm opacity-70">
-        {planned.size > 0
-          ? `Simulation avec les ${planned.size} projets de ton plan du calculateur (niveau prévu : ${formatLevel(projectedLevel)}).`
+        {resolved.length > 0
+          ? `Simulation avec les ${resolved.length} projets de ton plan du calculateur (niveau prévu : ${formatLevel(projectedLevel)}).${
+              resolved.length > planned.size
+                ? " Les projets perso comptent pour le niveau, pas pour les catégories."
+                : ""
+            }`
           : "Ajoute des projets dans le calculateur pour simuler ta progression."}
       </p>
 

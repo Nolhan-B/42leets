@@ -16,6 +16,14 @@ export interface OAuthTokens {
   expiresAt: number;
 }
 
+/** Échec du refresh ; `status` est null si l'intra n'a pas répondu. */
+export class RefreshError extends Error {
+  constructor(readonly status: number | null) {
+    super(status === null ? "Refresh impossible : intra injoignable" : `Refresh du token refusé (${status})`);
+    this.name = "RefreshError";
+  }
+}
+
 export function createAuthorization(config: OAuthConfig): { url: URL; state: string } {
   const provider = new FortyTwo(config.clientId, config.clientSecret, config.redirectUri);
   const state = generateState();
@@ -39,19 +47,24 @@ export async function refreshTokens(
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
 ): Promise<OAuthTokens> {
-  const response = await fetchFn(TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: config.clientId,
-      client_secret: config.clientSecret,
-    }),
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetchFn(TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new RefreshError(null);
+  }
   if (!response.ok) {
-    throw new Error(`Refresh du token refusé (${response.status})`);
+    throw new RefreshError(response.status);
   }
   const data = (await response.json()) as Record<string, unknown>;
   if (typeof data.access_token !== "string" || typeof data.expires_in !== "number") {

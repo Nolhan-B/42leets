@@ -129,6 +129,14 @@ describe("FortyTwoApiClient.count", () => {
   });
 });
 
+describe("FortyTwoApiClient - Retry-After trop long", () => {
+  it("abandonne sans attendre quand Retry-After dépasse 10 s", async () => {
+    const { client, sleeps } = setup([{ status: 429, headers: { "Retry-After": "3600" } }]);
+    await expect(client.get("/v2/me")).rejects.toMatchObject({ status: 429 });
+    expect(sleeps).toEqual([]);
+  });
+});
+
 describe("FortyTwoApiClient - erreurs HTTP", () => {
   it("lève FortyTwoUnauthorizedError sur un 401, sans réessayer", async () => {
     const { fake, client } = setup([{ status: 401 }]);
@@ -202,5 +210,29 @@ describe("FortyTwoApiClient - 429", () => {
   it("réessaie aussi pendant un comptage", async () => {
     const { client } = setup([{ status: 429 }, { headers: { "X-Total": "5" } }]);
     expect(await client.count("/v2/list")).toBe(5);
+  });
+});
+
+describe("FortyTwoApiClient - espacement des requêtes", () => {
+  it("espace les requêtes concurrentes de minIntervalMs", async () => {
+    const fake = new FakeFetch([{ body: {} }, { body: {} }, { body: {} }]);
+    const sleeps: number[] = [];
+    const client = new FortyTwoApiClient("tok", {
+      fetch: fake.fetch,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      minIntervalMs: 500,
+      now: () => 1000,
+    });
+    await Promise.all([client.get("/a"), client.get("/b"), client.get("/c")]);
+    expect(sleeps).toEqual([500, 1000]);
+  });
+
+  it("n'attend pas quand minIntervalMs vaut 0", async () => {
+    const { client, sleeps } = setup([{ body: {} }, { body: {} }]);
+    await client.get("/a");
+    await client.get("/b");
+    expect(sleeps).toEqual([]);
   });
 });

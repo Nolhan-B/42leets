@@ -11,6 +11,17 @@ type State =
   | { status: "done"; ranks: ProjectRanks }
   | { status: "error"; message: string };
 
+// Une seule requête de rang à la fois : ménage le quota de l'API 42 et évite
+// que plusieurs refresh du token partent en même temps (un refresh token ne
+// sert qu'une fois : le second serait refusé et déconnecterait l'étudiant).
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 /** Rang calculé à la demande : chaque calcul coûte des requêtes à l'API 42. */
 export function RankCell({ projectId, projectName }: { projectId: number; projectName: string }) {
   const [state, setState] = useState<State>({ status: "idle" });
@@ -18,8 +29,10 @@ export function RankCell({ projectId, projectName }: { projectId: number; projec
   const load = async () => {
     setState({ status: "loading" });
     try {
-      const response = await fetch(`/api/rank?projectId=${projectId}`);
-      const body = await response.json();
+      const { response, body } = await enqueue(async () => {
+        const response = await fetch(`/api/rank?projectId=${projectId}`);
+        return { response, body: await response.json() };
+      });
       if (!response.ok) {
         setState({ status: "error", message: body.error ?? "Erreur" });
         return;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath, sessionState, type SessionData } from "./session-state";
+import {
+  safeNextPath,
+  sessionState,
+  shouldDestroySessionAfterRefreshFailure,
+  type SessionData,
+} from "./session-state";
 
 const NOW = 1_800_000_000_000;
 
@@ -93,5 +98,28 @@ describe("safeNextPath", () => {
   it("utilise le repli fourni", () => {
     expect(safeNextPath(null, "/home")).toBe("/home");
     expect(safeNextPath("//evil.com", "/home")).toBe("/home");
+  });
+});
+
+describe("safeNextPath - caractères de contrôle", () => {
+  it.each(["/\t/evil.com", "/\n/evil.com", "/\r/evil.com", "/%09/evil.com".replace("%09", "\t"), "/\u0000x", "/\\evil.com"])(
+    "refuse %j, qu'un navigateur résoudrait vers un autre domaine",
+    (path) => {
+      expect(safeNextPath(path)).toBe("/dashboard");
+    },
+  );
+
+  it("garde un chemin encodé sans quitter l'origine", () => {
+    expect(safeNextPath("/%2F%2Fevil.com")).toBe("/%2F%2Fevil.com");
+  });
+});
+
+describe("shouldDestroySessionAfterRefreshFailure", () => {
+  it.each([400, 401])("détruit la session sur un refus définitif (%i)", (status) => {
+    expect(shouldDestroySessionAfterRefreshFailure(status)).toBe(true);
+  });
+
+  it.each([null, 429, 500, 503])("garde la session sur une panne passagère (%s)", (status) => {
+    expect(shouldDestroySessionAfterRefreshFailure(status)).toBe(false);
   });
 });

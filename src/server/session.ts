@@ -17,6 +17,8 @@ import {
 export type { AuthenticatedSession, SessionData } from "./session-state";
 export { safeNextPath } from "./session-state";
 
+/** 2 req/s maximum côté API 42 : on espace les requêtes d'un même chargement. */
+const API_MIN_INTERVAL_MS = 500;
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export async function getSession(): Promise<IronSession<SessionData>> {
@@ -55,6 +57,7 @@ export async function currentUser(): Promise<AuthenticatedSession | null> {
  */
 export async function requireUser(path: string): Promise<AuthenticatedSession> {
   await connection();
+  if (!isAuthConfigured()) redirect("/?error=config");
   const state = sessionState(await getSession(), Date.now());
   const next = encodeURIComponent(path);
   if (state.status === "expired") redirect(`/api/auth/refresh?next=${next}`);
@@ -63,5 +66,7 @@ export async function requireUser(path: string): Promise<AuthenticatedSession> {
 }
 
 export function gatewayFor(session: AuthenticatedSession): FortyTwoApiGateway {
-  return new FortyTwoApiGateway(new FortyTwoApiClient(session.accessToken));
+  return new FortyTwoApiGateway(
+    new FortyTwoApiClient(session.accessToken, { minIntervalMs: API_MIN_INTERVAL_MS }),
+  );
 }

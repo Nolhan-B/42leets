@@ -1,7 +1,8 @@
 import { connection, type NextRequest, NextResponse } from "next/server";
-import { refreshTokens } from "@/infra/auth/oauth";
+import { RefreshError, refreshTokens } from "@/infra/auth/oauth";
 import { oauthConfig } from "@/server/config";
 import { applyTokens, getSession, safeNextPath } from "@/server/session";
+import { shouldDestroySessionAfterRefreshFailure } from "@/server/session-state";
 
 /** Renouvelle le token expiré puis renvoie vers la page demandée. */
 export async function GET(request: NextRequest) {
@@ -22,6 +23,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(next, request.url));
   } catch (error) {
     console.error("[auth] échec du refresh", error);
+    if (error instanceof RefreshError && !shouldDestroySessionAfterRefreshFailure(error.status)) {
+      // Intra indisponible : on garde la session et on le dit.
+      return NextResponse.redirect(new URL("/?error=intra", request.url));
+    }
     session.destroy();
     return NextResponse.redirect(
       new URL(`/api/auth/login?next=${encodeURIComponent(next)}`, request.url),

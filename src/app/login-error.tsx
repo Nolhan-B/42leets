@@ -2,14 +2,20 @@
 
 import { useSearchParams } from "next/navigation";
 
-/** Message affiché au retour d'une connexion 42 qui a échoué (?error=login). */
+const MESSAGES: Record<string, string> = {
+  login: "La connexion avec 42 a échoué. Réessaie ; si ça continue, l'intra est peut-être indisponible.",
+  intra: "L'intra 42 ne répond pas pour le moment. Réessaie dans quelques minutes.",
+  config: "La connexion avec 42 n'est pas configurée sur ce serveur (voir .env.example).",
+};
+
+/** Message affiché au retour d'une connexion qui a échoué (?error=…). */
 export function LoginError() {
   const params = useSearchParams();
-  if (params.get("error") !== "login") return null;
+  const message = MESSAGES[params.get("error") ?? ""];
+  if (!message) return null;
   return (
     <p role="alert" className="rounded-lg border border-foreground/20 px-4 py-3 text-sm">
-      ⚠ La connexion avec 42 a échoué. Réessaie ; si ça continue, l&apos;intra est
-      peut-être indisponible.
+      ⚠ {message}
     </p>
   );
 }

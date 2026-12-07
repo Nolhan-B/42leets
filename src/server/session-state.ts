@@ -44,9 +44,31 @@ export function sessionState(data: SessionData, now: number): SessionState {
 }
 
 /** N'accepte qu'un chemin interne, pour éviter une redirection ouverte. */
+const INTERNAL_ORIGIN = "http://internal.invalid";
+
 export function safeNextPath(value: string | null, fallback = "/dashboard"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+  // Le navigateur supprime tabulations et retours à la ligne avant de lire
+  // une URL : "/\t/evil.com" deviendrait "//evil.com". On refuse tout
+  // caractère de contrôle, puis on vérifie l'origine une fois l'URL résolue.
+  if (!value || !value.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(value)) {
     return fallback;
   }
-  return value;
+  let url: URL;
+  try {
+    url = new URL(value, INTERNAL_ORIGIN);
+  } catch {
+    return fallback;
+  }
+  if (url.origin !== INTERNAL_ORIGIN || value.startsWith("//")) {
+    return fallback;
+  }
+  return url.pathname + url.search + url.hash;
+}
+
+/**
+ * Un refresh refusé par l'intra (400/401, token déjà utilisé ou révoqué)
+ * impose de se reconnecter ; une panne réseau ou un 5xx, non.
+ */
+export function shouldDestroySessionAfterRefreshFailure(status: number | null): boolean {
+  return status === 400 || status === 401;
 }

@@ -26,12 +26,19 @@ export interface ApiClientOptions {
   baseUrl?: string;
   /** Nouvelles tentatives après un 429 (limite de requêtes de l'API). */
   maxRetries?: number;
+  /**
+   * Écart minimal entre deux requêtes de ce client, pour ne pas envoyer de
+   * rafale à l'API (limitée à 2 req/s par application). 0 = pas d'écart.
+   */
+  minIntervalMs?: number;
+  now?: () => number;
 }
 
 const PAGE_SIZE = 100;
 /** Réponse 2xx inexploitable : traitée comme une passerelle défaillante. */
 const UNEXPECTED_RESPONSE = 502;
 const DEFAULT_RETRY_DELAY_MS = 1000;
+const MAX_RETRY_DELAY_MS = 10_000;
 
 /**
  * Client HTTP minimal de l'API 42 : authentification, pagination,
@@ -42,6 +49,10 @@ export class FortyTwoApiClient {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly baseUrl: string;
   private readonly maxRetries: number;
+  private readonly minIntervalMs: number;
+  private readonly now: () => number;
+  /** Instant à partir duquel la prochaine requête peut partir. */
+  private nextSlot = 0;
 
   constructor(
     private readonly accessToken: string,
@@ -51,6 +62,8 @@ export class FortyTwoApiClient {
     this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.baseUrl = options.baseUrl ?? FORTY_TWO_API_URL;
     this.maxRetries = options.maxRetries ?? 3;
+    this.minIntervalMs = options.minIntervalMs ?? 0;
+    this.now = options.now ?? Date.now;
   }
 
   async get<T = unknown>(path: string, query: Query = {}): Promise<T> {
@@ -96,6 +109,7 @@ export class FortyTwoApiClient {
     }
 
     for (let attempt = 0; ; attempt++) {
+      await this.waitForSlot();
       const response = await this.fetchFn(url, {
         headers: { Authorization: `Bearer ${this.accessToken}` },
         cache: "no-store",
@@ -103,11 +117,23 @@ export class FortyTwoApiClient {
       if (response.ok) return response;
       if (response.status === 401) throw new FortyTwoUnauthorizedError(path);
       if (response.status === 429 && attempt < this.maxRetries) {
-        await this.sleep(retryDelay(response, attempt));
+        const delay = retryDelay(response, attempt);
+        // Une fonction serverless ne peut pas attendre une heure : on abandonne.
+        if (delay > MAX_RETRY_DELAY_MS) throw new FortyTwoApiError(429, path);
+        await this.sleep(delay);
         continue;
       }
       throw new FortyTwoApiError(response.status, path);
     }
+  }
+
+  /** Réserve un créneau ; les appels concurrents sont espacés les uns des autres. */
+  private async waitForSlot(): Promise<void> {
+    if (this.minIntervalMs <= 0) return;
+    const now = this.now();
+    const slot = Math.max(now, this.nextSlot);
+    this.nextSlot = slot + this.minIntervalMs;
+    if (slot > now) await this.sleep(slot - now);
   }
 }
 

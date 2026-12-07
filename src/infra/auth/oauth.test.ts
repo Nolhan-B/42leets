@@ -62,4 +62,14 @@ describe("refreshTokens", () => {
     const { result } = run({ body: { access_token: "a", expires_in: "7200" } });
     await expect(result).rejects.toThrow(/inattendue/);
   });
+
+  it("lève une RefreshError sans statut quand l'intra ne répond pas", async () => {
+    const failingFetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    await expect(refreshTokens(config, "r", failingFetch)).rejects.toMatchObject({
+      name: "RefreshError",
+      status: null,
+    });
+  });
 });
