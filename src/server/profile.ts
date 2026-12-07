@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { loadPeer, type PeerResult } from "@/application/load-peer";
 import { loadProfile, type Profile } from "@/application/load-profile";
 import { RefreshError, refreshTokens } from "@/infra/auth/oauth";
 import { FortyTwoUnauthorizedError } from "@/infra/forty-two/api-client";
@@ -27,6 +28,22 @@ export async function profileForPage(
       refresh: options.refresh,
       now: new Date(),
     });
+  } catch (error) {
+    if (error instanceof FortyTwoUnauthorizedError) {
+      redirect(`/api/auth/login?next=${encodeURIComponent(path)}`);
+    }
+    throw error;
+  }
+}
+
+/** Un autre étudiant pour la comparaison ; même gestion du token révoqué. */
+export async function peerForPage(
+  session: AuthenticatedSession,
+  login: string,
+  path: string,
+): Promise<PeerResult> {
+  try {
+    return await loadPeer(gatewayFor(session), cache(), login, { now: new Date() });
   } catch (error) {
     if (error instanceof FortyTwoUnauthorizedError) {
       redirect(`/api/auth/login?next=${encodeURIComponent(path)}`);

@@ -5,6 +5,8 @@ import type { Coalition, Student } from "@/domain/student/student";
 /** Ce dont l'application a besoin de l'API 42, avec le token de l'étudiant. */
 export interface FortyTwoGateway {
   getMe(): Promise<Student>;
+  /** Un autre étudiant par son login ; null s'il n'existe pas. */
+  getUser(login: string): Promise<Student | null>;
   getCoalition(userId: number): Promise<Coalition | null>;
   getDailyLogtime(userId: number, since: string | null): Promise<DailyLogtime>;
   countRncpEvents(userId: number): Promise<number>;

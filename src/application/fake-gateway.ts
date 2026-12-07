@@ -14,6 +14,10 @@ export class FakeGateway implements FortyTwoGateway {
   evaluationsGiven = 0;
   evaluationsReceived = 0;
   recentGiven: Evaluation[] = [];
+  /** Autres étudiants connus, par login. */
+  users = new Map<string, Student>();
+  /** Méthodes qui doivent échouer (pour tester les données facultatives). */
+  failing = new Set<string>();
 
   constructor(me: Student) {
     this.me = me;
@@ -25,11 +29,15 @@ export class FakeGateway implements FortyTwoGateway {
 
   private record<T>(method: string, args: unknown[], value: T): Promise<T> {
     this.calls.push({ method, args });
+    if (this.failing.has(method)) return Promise.reject(new Error(`${method} en échec`));
     return Promise.resolve(value);
   }
 
   getMe() {
     return this.record("getMe", [], this.me);
+  }
+  getUser(login: string) {
+    return this.record("getUser", [login], this.users.get(login) ?? null);
   }
   getCoalition(userId: number) {
     return this.record("getCoalition", [userId], this.coalition);

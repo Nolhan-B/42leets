@@ -25,7 +25,7 @@ function currentTheme(): Theme {
 /** Bascule clair / sombre ; le choix est mémorisé dans le navigateur. */
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, currentTheme, () => null);
-  if (theme === null) return <span className="label w-14" aria-hidden />;
+  if (theme === null) return <span className="label min-w-16" aria-hidden />;
   const next: Theme = theme === "dark" ? "light" : "dark";
   return (
     <button
@@ -40,7 +40,7 @@ export function ThemeToggle() {
         listeners.forEach((listener) => listener());
       }}
       aria-label={next === "light" ? "Passer en mode clair" : "Passer en mode sombre"}
-      className="label w-14 text-muted underline-offset-4 hover:text-ink hover:underline"
+      className="label min-w-16 whitespace-nowrap text-muted underline-offset-4 hover:text-ink hover:underline"
     >
       {next === "light" ? "☀ Clair" : "☾ Sombre"}
     </button>

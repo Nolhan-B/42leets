@@ -2,7 +2,7 @@ import type { FortyTwoGateway } from "@/application/ports";
 import type { Evaluation } from "@/domain/stats/evaluations";
 import type { DailyLogtime } from "@/domain/stats/logtime";
 import type { Coalition, Student } from "@/domain/student/student";
-import type { FortyTwoApiClient, Query } from "./api-client";
+import { FortyTwoApiError, type FortyTwoApiClient, type Query } from "./api-client";
 import {
   countRncpEvents,
   mapCoalition,
@@ -16,6 +16,15 @@ export class FortyTwoApiGateway implements FortyTwoGateway {
 
   async getMe(): Promise<Student> {
     return mapStudent(await this.client.get("/v2/me"));
+  }
+
+  async getUser(login: string): Promise<Student | null> {
+    try {
+      return mapStudent(await this.client.get(`/v2/users/${encodeURIComponent(login)}`));
+    } catch (error) {
+      if (error instanceof FortyTwoApiError && error.status === 404) return null;
+      throw error;
+    }
   }
 
   async getCoalition(userId: number): Promise<Coalition | null> {
