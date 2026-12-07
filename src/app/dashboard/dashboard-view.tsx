@@ -82,7 +82,7 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
               Rafraîchir ↻
             </button>
             <span className="font-mono text-[11px] text-muted">
-              Données du {new Date(profile.fetchedAt).toLocaleString("fr-FR")}
+              Données du {new Date(profile.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
             </span>
           </form>
         </div>

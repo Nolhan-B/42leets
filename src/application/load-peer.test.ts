@@ -5,6 +5,7 @@ import {
   loadPeer,
   normalizeLogin,
   PEER_NOT_FOUND_TTL_SECONDS,
+  PEER_PARTIAL_TTL_SECONDS,
   PEER_TTL_SECONDS,
   peerCacheKey,
 } from "./load-peer";
@@ -43,6 +44,12 @@ describe("normalizeLogin", () => {
   );
 });
 
+// Seuls les champs affichés sont gardés : le cache est partagé entre utilisateurs.
+function publicFields(student: ReturnType<typeof makeStudent>) {
+  const { id, login, displayName, imageUrl, campus, level, projects } = student;
+  return { id, login, displayName, imageUrl, campus, level, projects };
+}
+
 describe("loadPeer", () => {
   it("renvoie found avec le profil assemblé", async () => {
     const { cache, gateway, peer } = setup();
@@ -50,7 +57,7 @@ describe("loadPeer", () => {
     expect(result).toEqual({
       status: "found",
       peer: {
-        student: peer,
+        student: publicFields(peer),
         coalition: gateway.coalition,
         logtime: { "2026-12-01": 3600 },
         evaluationsGiven: 12,
@@ -156,8 +163,38 @@ describe("loadPeer", () => {
     gateway.failing = new Set(["getCoalition", "getDailyLogtime", "countEvaluationsGiven"]);
     expect(await loadPeer(gateway, cache, "alice", { now: NOW })).toMatchObject({
       status: "found",
-      peer: { student: peer, coalition: null, logtime: null, evaluationsGiven: null },
+      peer: {
+        student: publicFields(peer),
+        coalition: null,
+        logtime: null,
+        evaluationsGiven: null,
+      },
     });
+  });
+
+  it("ne met pas en cache les champs privés du profil (wallet, points de correction…)", async () => {
+    const { cache, gateway } = setup();
+    await loadPeer(gateway, cache, "alice", { now: NOW });
+    const cached = JSON.stringify(await cache.get(peerCacheKey("alice")));
+    for (const field of ["wallet", "correctionPoints", "blackholedAt", "skills"]) {
+      expect(cached).not.toContain(`"${field}"`);
+    }
+  });
+
+  it("relit bientôt un profil incomplet : une panne passagère ne reste pas une heure", async () => {
+    const { clock, cache, gateway } = setup();
+    gateway.failing.add("getDailyLogtime");
+    await loadPeer(gateway, cache, "alice", { now: NOW });
+    gateway.failing.clear();
+
+    clock.now += (PEER_PARTIAL_TTL_SECONDS - 1) * 1000;
+    await loadPeer(gateway, cache, "alice", { now: NOW });
+    expect(gateway.count("getUser")).toBe(1);
+
+    clock.now += 1000;
+    const result = await loadPeer(gateway, cache, "alice", { now: NOW });
+    expect(gateway.count("getUser")).toBe(2);
+    expect(result.status === "found" && result.peer.logtime).not.toBeNull();
   });
 
   it("propage l'échec de getUser et ne met rien en cache", async () => {

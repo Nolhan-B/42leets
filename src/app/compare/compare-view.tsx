@@ -1,9 +1,9 @@
-import type { PeerProfile } from "@/application/load-peer";
+import type { PeerProfile, PeerStudent } from "@/application/load-peer";
 import type { Profile } from "@/application/load-profile";
 import { compareProjects } from "@/domain/stats/comparison";
 import { toDay } from "@/domain/stats/dates";
 import { summarizeLogtime } from "@/domain/stats/logtime";
-import type { Coalition, Student } from "@/domain/student/student";
+import type { Coalition } from "@/domain/student/student";
 import { formatDate, formatDuration, formatLevel, formatXp } from "../_components/format";
 import { SectionTitle } from "../_components/ui";
 
@@ -23,7 +23,7 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
   const myLogtime = summarizeLogtime(me.logtime, today);
   const theirLogtime = peer.logtime ? summarizeLogtime(peer.logtime, today) : null;
   const projects = compareProjects(me.student.projects, peer.student.projects);
-  const validatedCount = (s: Student) => s.projects.filter((p) => p.validated).length;
+  const validatedCount = (s: PeerStudent) => s.projects.filter((p) => p.validated).length;
   const them = peer.student.login;
 
   const metrics: Metric[] = [
@@ -82,7 +82,7 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
         </ul>
         {(peer.logtime === null || peer.evaluationsGiven === null) && (
           <p className="font-mono text-xs text-muted">
-            « — » : l&apos;intra ne donne pas cette donnée pour {them}.
+            « — » : donnée indisponible pour {them} (refusée par l&apos;intra ou panne passagère).
           </p>
         )}
       </section>
@@ -135,7 +135,7 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
       </section>
 
       <p className="font-mono text-xs text-muted">
-        Données de {them} du {new Date(peer.fetchedAt).toLocaleString("fr-FR")}, gardées une heure.
+        Données de {them} du {new Date(peer.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}, gardées une heure.
       </p>
     </div>
   );
@@ -147,7 +147,7 @@ function Identity({
   color,
   alignEnd = false,
 }: {
-  student: Student;
+  student: PeerStudent;
   coalition: Coalition | null;
   color: string;
   alignEnd?: boolean;

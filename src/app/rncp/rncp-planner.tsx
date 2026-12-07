@@ -114,18 +114,17 @@ export function RncpPlanner({
       </div>
 
       <div
-        role="tablist"
+        role="group"
         aria-label="Titres RNCP"
         className="grid gap-px border border-ink bg-ink sm:grid-cols-2 lg:grid-cols-4"
       >
         {progresses.map((p) => (
           <button
             key={p.title.id}
-            role="tab"
             type="button"
-            aria-selected={p.title.id === selected.title.id}
+            aria-pressed={p.title.id === selected.title.id}
             onClick={() => setSelectedId(p.title.id)}
-            className="group flex flex-col items-start gap-2 bg-paper p-4 text-left transition-colors hover:grain-bg hover:text-on-grain aria-selected:bg-ink aria-selected:text-paper"
+            className="group flex flex-col items-start gap-2 bg-paper p-4 text-left transition-colors hover:grain-bg hover:text-on-grain aria-pressed:bg-ink aria-pressed:text-paper"
           >
             <span className="label opacity-70">{p.title.kind}</span>
             <span className="font-display text-2xl">{p.title.name}</span>
@@ -134,7 +133,7 @@ export function RncpPlanner({
         ))}
       </div>
 
-      <section className="flex flex-col gap-8" role="tabpanel">
+      <section className="flex flex-col gap-8" aria-live="polite">
         <header className="flex flex-col gap-3 border-t border-ink pt-4">
           <p className="label">
             ({selected.title.kind}) {statusOf(selected)}

@@ -37,7 +37,8 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
-/* Thème sombre : choix explicite (data-theme) ou, à défaut, préférence système. */
+/* Thème sombre : choix explicite (data-theme) ou, à défaut, préférence système.
+   Les deux blocs ci-dessous doivent rester identiques. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --paper: hsl(0 0% 5%);
