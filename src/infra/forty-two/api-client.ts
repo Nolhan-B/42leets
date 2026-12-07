@@ -29,6 +29,8 @@ export interface ApiClientOptions {
 }
 
 const PAGE_SIZE = 100;
+/** Réponse 2xx inexploitable : traitée comme une passerelle défaillante. */
+const UNEXPECTED_RESPONSE = 502;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
 /**
@@ -60,12 +62,15 @@ export class FortyTwoApiClient {
   async getAll<T = unknown>(path: string, query: Query = {}, maxPages = 20): Promise<T[]> {
     const items: T[] = [];
     for (let page = 1; page <= maxPages; page++) {
-      const batch = await this.get<T[]>(path, {
+      const batch = await this.get<unknown>(path, {
         ...query,
         "page[size]": PAGE_SIZE,
         "page[number]": page,
       });
-      items.push(...batch);
+      if (!Array.isArray(batch)) {
+        throw new FortyTwoApiError(UNEXPECTED_RESPONSE, `${path} (liste attendue)`);
+      }
+      items.push(...(batch as T[]));
       if (batch.length < PAGE_SIZE) break;
     }
     return items;
@@ -74,9 +79,12 @@ export class FortyTwoApiClient {
   /** Nombre d'éléments d'une liste, en une seule requête (en-tête X-Total). */
   async count(path: string, query: Query = {}): Promise<number> {
     const response = await this.request(path, { ...query, "page[size]": 1 });
-    const total = Number(response.headers.get("x-total"));
+    const header = response.headers.get("x-total");
+    // Number(null) et Number("") valent 0 : un en-tête absent passerait pour
+    // « aucun élément », et un rang faux serait mis en cache pour toujours.
+    const total = header === null || header.trim() === "" ? Number.NaN : Number(header);
     if (!Number.isInteger(total) || total < 0) {
-      throw new FortyTwoApiError(response.status, `${path} (X-Total absent)`);
+      throw new FortyTwoApiError(UNEXPECTED_RESPONSE, `${path} (X-Total absent ou invalide)`);
     }
     return total;
   }
