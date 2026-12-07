@@ -17,9 +17,7 @@ function days(value: number): string {
 export function SpeedTable({ speeds }: { speeds: ProjectSpeed[] }) {
   if (speeds.length === 0) {
     return (
-      <p className="font-mono text-xs text-muted">
-        Aucun projet comparable pour l&apos;instant.
-      </p>
+      <p className="font-mono text-xs text-muted">Aucun projet comparable pour l&apos;instant.</p>
     );
   }
   const scale = scaleOf(speeds);

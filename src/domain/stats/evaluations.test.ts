@@ -5,11 +5,19 @@ const NOW = new Date("2026-12-07T12:00:00Z");
 const DAY = 86_400_000;
 
 function evaluation(overrides: Partial<Evaluation> = {}): Evaluation {
-  return { finalMark: 100, beginAt: NOW.toISOString(), flag: "Ok", ...overrides };
+  return {
+    finalMark: 100,
+    beginAt: NOW.toISOString(),
+    flag: "Ok",
+    filledAt: null,
+    corrector: null,
+    correcteds: [],
+    ...overrides,
+  };
 }
 
 const summarize = (recentGiven: Evaluation[], givenTotal = 0, receivedTotal = 0) =>
-  summarizeEvaluations({ givenTotal, receivedTotal, recentGiven }, NOW);
+  summarizeEvaluations({ givenTotal, receivedTotal, recentGiven, recentReceived: [] }, NOW);
 
 describe("summarizeEvaluations", () => {
   it("renvoie null pour le ratio quand rien n'est reçu", () => {

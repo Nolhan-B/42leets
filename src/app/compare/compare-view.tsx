@@ -5,6 +5,7 @@ import { toDay } from "@/domain/stats/dates";
 import { summarizeLogtime } from "@/domain/stats/logtime";
 import type { Coalition } from "@/domain/student/student";
 import { formatDate, formatDuration, formatLevel, formatXp } from "../_components/format";
+import { Avatar } from "../_components/avatar";
 import { SectionTitle } from "../_components/ui";
 
 interface Metric {
@@ -135,7 +136,9 @@ export function CompareView({ me, peer, now }: { me: Profile; peer: PeerProfile;
       </section>
 
       <p className="font-mono text-xs text-muted">
-        Données de {them} du {new Date(peer.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}, gardées une heure.
+        Données de {them} du{" "}
+        {new Date(peer.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}, gardées
+        une heure.
       </p>
     </div>
   );
@@ -154,16 +157,12 @@ function Identity({
 }) {
   return (
     <div className={`flex min-w-0 flex-col gap-3 ${alignEnd ? "items-end text-right" : ""}`}>
-      {student.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- avatar hébergé par l'intra
-        <img
-          src={student.imageUrl}
-          alt=""
-          width={96}
-          height={96}
-          className="h-16 w-16 border border-ink object-cover object-[50%_20%] md:h-24 md:w-24"
-        />
-      )}
+      <Avatar
+        src={student.imageUrl}
+        login={student.login}
+        size={96}
+        className="h-16 w-16 border border-ink md:h-24 md:w-24"
+      />
       <p className="label flex items-center gap-2">
         <span className="inline-block h-2.5 w-2.5" style={{ background: color }} aria-hidden />
         {[student.campus?.name, coalition?.name].filter(Boolean).join(" · ") || "—"}

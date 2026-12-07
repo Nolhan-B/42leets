@@ -4,6 +4,12 @@ export interface Evaluation {
   beginAt: string | null;
   /** Drapeau de la correction (« Ok », « Outstanding project »…). */
   flag: string | null;
+  /** Date ISO à laquelle la fiche de correction a été remplie. */
+  filledAt: string | null;
+  /** Login du correcteur, null s'il est masqué ou absent. */
+  corrector: string | null;
+  /** Logins des corrigés (masqués exclus). */
+  correcteds: string[];
 }
 
 export interface EvaluationInput {
@@ -11,6 +17,8 @@ export interface EvaluationInput {
   receivedTotal: number;
   /** Échantillon des dernières évaluations faites en tant que correcteur. */
   recentGiven: readonly Evaluation[];
+  /** Échantillon des dernières évaluations reçues. */
+  recentReceived: readonly Evaluation[];
 }
 
 export interface EvaluationSummary {

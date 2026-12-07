@@ -329,12 +329,12 @@ describe("mapEvaluation", () => {
   it("lit note, date et drapeau", () => {
     expect(
       mapEvaluation({ final_mark: 100, begin_at: "2026-12-01T10:00:00.000Z", flag: { name: "Ok" } }),
-    ).toEqual({ finalMark: 100, beginAt: "2026-12-01T10:00:00.000Z", flag: "Ok" });
+    ).toEqual({ finalMark: 100, beginAt: "2026-12-01T10:00:00.000Z", flag: "Ok", filledAt: null, corrector: null, correcteds: [] });
   });
 
   it("renvoie des null pour les champs absents", () => {
-    expect(mapEvaluation({})).toEqual({ finalMark: null, beginAt: null, flag: null });
-    expect(mapEvaluation(null)).toEqual({ finalMark: null, beginAt: null, flag: null });
+    expect(mapEvaluation({})).toEqual({ finalMark: null, beginAt: null, flag: null, filledAt: null, corrector: null, correcteds: [] });
+    expect(mapEvaluation(null)).toEqual({ finalMark: null, beginAt: null, flag: null, filledAt: null, corrector: null, correcteds: [] });
   });
 });
 

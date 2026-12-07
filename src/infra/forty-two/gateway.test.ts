@@ -61,7 +61,9 @@ describe("FortyTwoApiGateway", () => {
       { body: [{ final_mark: 90, begin_at: "2026-12-01T00:00:00Z", flag: { name: "Ok" } }] },
     ]);
     const evaluations = await gateway.getRecentEvaluationsGiven(7, 100);
-    expect(evaluations).toEqual([{ finalMark: 90, beginAt: "2026-12-01T00:00:00Z", flag: "Ok" }]);
+    expect(evaluations).toEqual([
+      { finalMark: 90, beginAt: "2026-12-01T00:00:00Z", flag: "Ok", filledAt: null, corrector: null, correcteds: [] },
+    ]);
     expect(fake.paths).toEqual(["/v2/users/7/scale_teams/as_corrector"]);
     expect(fake.calls[0].url.searchParams.get("page[size]")).toBe("100");
     expect(fake.calls[0].url.searchParams.get("sort")).toBe("-begin_at");

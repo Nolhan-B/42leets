@@ -1,8 +1,11 @@
+import type React from "react";
 import type { Profile } from "@/application/load-profile";
 import { toDay } from "@/domain/stats/dates";
+import { analyzeCorrections } from "@/domain/stats/corrections";
 import { summarizeEvaluations } from "@/domain/stats/evaluations";
 import { logtimeHeatmap, summarizeLogtime } from "@/domain/stats/logtime";
 import { projectSpeeds } from "@/domain/stats/project-speed";
+import { projectLevel } from "@/domain/stats/projection";
 import { rebuildXpHistory } from "@/domain/stats/xp-history";
 import { daysUntilBlackhole } from "@/domain/student/student";
 import { LevelTable } from "@/domain/xp/level-table";
@@ -18,10 +21,12 @@ import {
   formatLevel,
   formatXp,
 } from "../_components/format";
+import { Avatar } from "../_components/avatar";
 import { LevelHistoryChart } from "../_components/level-history-chart";
 import { LogtimeHeatmap } from "../_components/logtime-heatmap";
 import { SectionTitle, Stat, StatGrid } from "../_components/ui";
 import { refreshProfile } from "./actions";
+import { CorrectionPeers } from "./correction-peers";
 import { SpeedTable } from "./speed-table";
 
 const BLACKHOLE_WARNING_DAYS = 14;
@@ -40,6 +45,12 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
   const heatmap = logtimeHeatmap(profile.logtime, today);
   const evaluations = summarizeEvaluations(profile.evaluations, now);
   const history = rebuildXpHistory(student.projects, xpByProject, table);
+  const projection = projectLevel(history, student.level, table, now);
+  const corrections = analyzeCorrections(
+    profile.evaluations.recentGiven,
+    profile.evaluations.recentReceived,
+    student.login,
+  );
   const speed = projectSpeeds(
     student.projects,
     new Map(Object.entries(getAverageDurations()).map(([id, s]) => [Number(id), s])),
@@ -55,16 +66,12 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
       <header className="flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex items-end gap-5">
-            {student.imageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element -- avatar hébergé par l'intra
-              <img
-                src={student.imageUrl}
-                alt=""
-                width={112}
-                height={112}
-                className="h-20 w-20 shrink-0 border border-ink object-cover object-[50%_20%] md:h-28 md:w-28"
-              />
-            )}
+            <Avatar
+              src={student.imageUrl}
+              login={student.login}
+              size={112}
+              className="h-20 w-20 border border-ink md:h-28 md:w-28"
+            />
             <div className="flex flex-col gap-2">
               <p className="label">
                 {[student.campus?.name, coalition?.name, student.displayName]
@@ -82,7 +89,8 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
               Rafraîchir ↻
             </button>
             <span className="font-mono text-[11px] text-muted">
-              Données du {new Date(profile.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
+              Données du{" "}
+              {new Date(profile.fetchedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
             </span>
           </form>
         </div>
@@ -95,7 +103,9 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
               blackholeDays === null ? "—" : blackholeDays < 0 ? "Dépassé" : `${blackholeDays} j`
             }
             hint={
-              blackholeDays !== null && blackholeDays >= 0 && blackholeDays <= BLACKHOLE_WARNING_DAYS
+              blackholeDays !== null &&
+              blackholeDays >= 0 &&
+              blackholeDays <= BLACKHOLE_WARNING_DAYS
                 ? "⚠ moins de deux semaines"
                 : student.blackholedAt
                   ? formatDate(student.blackholedAt)
@@ -137,30 +147,98 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
           <Stat label="Reçues" value={formatXp(evaluations.receivedTotal)} />
           <Stat
             label="Faites / reçue"
-            value={evaluations.givenPerReceived === null ? "—" : formatDecimal(evaluations.givenPerReceived)}
+            value={
+              evaluations.givenPerReceived === null
+                ? "—"
+                : formatDecimal(evaluations.givenPerReceived)
+            }
           />
           <Stat
             label="Note moyenne donnée"
-            value={evaluations.averageMarkGiven === null ? "—" : formatDecimal(evaluations.averageMarkGiven)}
+            value={
+              evaluations.averageMarkGiven === null
+                ? "—"
+                : formatDecimal(evaluations.averageMarkGiven)
+            }
             hint={`sur les ${evaluations.sampleSize} dernières · ${evaluations.givenLast30Days} en 30 j · ${evaluations.outstandingGiven} outstanding`}
           />
         </StatGrid>
+        <StatGrid>
+          <Stat
+            label="Note moyenne reçue"
+            value={
+              corrections.averageMarkReceived === null
+                ? "—"
+                : formatDecimal(corrections.averageMarkReceived)
+            }
+            hint={`sur les ${corrections.receivedSample} dernières`}
+          />
+          <Stat label="Outstanding reçus" value={String(corrections.outstandingReceived)} />
+          <Stat
+            label="Durée d'une correction"
+            value={
+              corrections.medianDurationMinutes === null
+                ? "—"
+                : `${Math.round(corrections.medianDurationMinutes)} min`
+            }
+            hint="médiane, créneau → fiche remplie"
+          />
+          <Stat
+            label="Corrections croisées"
+            value={String(corrections.mutual.length)}
+            hint={corrections.mutual.slice(0, 3).join(", ") || "personne"}
+          />
+        </StatGrid>
+        <div className="grid gap-10 md:grid-cols-2">
+          <CorrectionPeers title="T'ont le plus corrigé" peers={corrections.topCorrectors} />
+          <CorrectionPeers title="Tu les as le plus corrigés" peers={corrections.topCorrected} />
+        </div>
       </section>
 
       <section className="flex flex-col gap-8">
         <SectionTitle index={3} label="XP reconstituée" title="Progression" />
         <LevelHistoryChart points={history} />
         <p className="font-mono text-xs text-muted">
-          Courbe recalculée à partir des dates de correction et de l&apos;XP des projets, sans
-          bonus coalition : elle peut s&apos;écarter un peu de ton niveau réel (
+          Courbe recalculée à partir des dates de correction et de l&apos;XP des projets, sans bonus
+          coalition : elle peut s&apos;écarter un peu de ton niveau réel (
           {formatLevel(student.level)}).
         </p>
+        <div className="flex flex-col gap-3">
+          <p className="label">
+            À ton rythme des {projection.windowDays} derniers jours :{" "}
+            {formatXp(Math.round(projection.experiencePerDay))} XP/jour
+          </p>
+          {projection.experiencePerDay <= 0 ? (
+            <p className="font-mono text-xs text-muted">
+              Aucun projet validé sur cette période : pas de projection possible.
+            </p>
+          ) : (
+            <dl
+              className="grid grid-cols-2 gap-px border border-rule bg-rule md:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+              style={{ "--cols": projection.milestones.length } as React.CSSProperties}
+            >
+              {projection.milestones.map((m) => (
+                <Stat
+                  key={m.level}
+                  label={`Niveau ${m.level}`}
+                  value={m.daysAway === null ? "—" : `${m.daysAway} j`}
+                  hint={m.reachedAt ? `vers le ${formatDate(m.reachedAt)}` : undefined}
+                  accent={m.level === Math.floor(student.level) + 1}
+                />
+              ))}
+            </dl>
+          )}
+        </div>
       </section>
 
       <section className="flex flex-col gap-8">
         <SectionTitle index={4} label="Inscription → validation" title="Vitesse" accent="projets" />
         <StatGrid>
-          <Stat label="Comparés" value={String(speed.speeds.length)} hint="validés du premier coup" />
+          <Stat
+            label="Comparés"
+            value={String(speed.speeds.length)}
+            hint="validés du premier coup"
+          />
           <Stat
             label="Plus rapide que la moyenne"
             value={String(speed.fasterCount)}
@@ -189,7 +267,10 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
         <SectionTitle index={5} label={`${validated.length} validés`} title="Projets" />
         {inProgress.length > 0 && (
           <p className="label">
-            En cours : <span className="text-grain grain-tight">{inProgress.map((p) => p.name).join(" · ")}</span>
+            En cours :{" "}
+            <span className="text-grain grain-tight">
+              {inProgress.map((p) => p.name).join(" · ")}
+            </span>
           </p>
         )}
         <ul className="border-b border-ink">
@@ -199,7 +280,9 @@ export function DashboardView({ profile, now }: { profile: Profile; now: Date })
               className="grid grid-cols-[1fr_auto] items-baseline gap-4 border-t border-rule py-3 md:grid-cols-[1fr_6rem_10rem]"
             >
               <span className="font-display text-2xl md:text-3xl">{p.name}</span>
-              <span className="font-mono text-sm tabular-nums md:text-right">{p.finalMark ?? "—"}</span>
+              <span className="font-mono text-sm tabular-nums md:text-right">
+                {p.finalMark ?? "—"}
+              </span>
               <span className="col-span-2 font-mono text-xs text-muted md:col-span-1 md:text-right">
                 {formatDate(p.markedAt!)}
               </span>

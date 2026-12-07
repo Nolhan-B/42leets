@@ -13,6 +13,7 @@ export interface FortyTwoGateway {
   countEvaluationsGiven(userId: number): Promise<number>;
   countEvaluationsReceived(userId: number): Promise<number>;
   getRecentEvaluationsGiven(userId: number, limit: number): Promise<Evaluation[]>;
+  getRecentEvaluationsReceived(userId: number, limit: number): Promise<Evaluation[]>;
 }
 
 /** Stockage clé-valeur partagé entre les requêtes (Redis en production). */

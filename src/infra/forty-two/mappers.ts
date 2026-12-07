@@ -129,12 +129,23 @@ export function mapLocationStats(raw: unknown): Record<string, number> {
 }
 
 /** Une évaluation (scale_team) de l'API. */
+// L'intra masque parfois l'identité (« invisible ») : seul un objet porte un login.
+function loginOf(value: unknown): string | null {
+  return str(obj(value).login);
+}
+
 export function mapEvaluation(raw: unknown): Evaluation {
   const data = obj(raw);
   return {
     finalMark: num(data.final_mark),
     beginAt: str(data.begin_at),
     flag: str(obj(data.flag).name),
+    filledAt: str(data.filled_at),
+    corrector: loginOf(data.corrector),
+    correcteds: arr(data.correcteds).flatMap((c) => {
+      const login = loginOf(c);
+      return login === null ? [] : [login];
+    }),
   };
 }
 

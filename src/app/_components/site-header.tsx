@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { currentUser } from "@/server/session";
+import { Avatar } from "./avatar";
 import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
@@ -53,19 +54,13 @@ async function UserMenu() {
   }
   return (
     <div className="flex items-center gap-3">
-      {user.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- avatar hébergé par l'intra
-        <img
-          src={user.imageUrl}
-          alt=""
-          width={28}
-          height={28}
-          className="h-7 w-7 shrink-0 object-cover object-[50%_20%]"
-        />
-      )}
+      <Avatar src={user.imageUrl} login={user.login} size={28} className="h-7 w-7" />
       <span className="label">{user.login}</span>
       <form action="/api/auth/logout" method="post">
-        <button type="submit" className="label text-muted underline-offset-4 hover:text-ink hover:underline">
+        <button
+          type="submit"
+          className="label text-muted underline-offset-4 hover:text-ink hover:underline"
+        >
           Sortir
         </button>
       </form>

@@ -20,7 +20,26 @@ function setup() {
   gateway.rncpEvents = 4;
   gateway.evaluationsGiven = 30;
   gateway.evaluationsReceived = 20;
-  gateway.recentGiven = [{ finalMark: 100, beginAt: NOW.toISOString(), flag: "Ok" }];
+  gateway.recentGiven = [
+    {
+      finalMark: 100,
+      beginAt: NOW.toISOString(),
+      flag: "Ok",
+      filledAt: null,
+      corrector: "jdupont",
+      correcteds: ["alice"],
+    },
+  ];
+  gateway.recentReceived = [
+    {
+      finalMark: 90,
+      beginAt: NOW.toISOString(),
+      flag: "Ok",
+      filledAt: null,
+      corrector: "bob",
+      correcteds: ["jdupont"],
+    },
+  ];
   return { clock, cache, gateway };
 }
 
@@ -33,7 +52,12 @@ describe("loadProfile", () => {
       coalition: gateway.coalition,
       logtime: { "2026-12-01": 3600 },
       rncpEvents: 4,
-      evaluations: { givenTotal: 30, receivedTotal: 20, recentGiven: gateway.recentGiven },
+      evaluations: {
+        givenTotal: 30,
+        receivedTotal: 20,
+        recentGiven: gateway.recentGiven,
+        recentReceived: gateway.recentReceived,
+      },
       fetchedAt: "2026-12-07T12:00:00.000Z",
     });
   });
@@ -41,7 +65,10 @@ describe("loadProfile", () => {
   it("lit le logtime depuis le début du cursus et demande l'échantillon d'évaluations prévu", async () => {
     const { cache, gateway } = setup();
     await loadProfile(gateway, cache, 42, { now: NOW });
-    expect(gateway.calls.find((c) => c.method === "getDailyLogtime")?.args).toEqual([42, "2025-09-15T08:00:00.000Z"]);
+    expect(gateway.calls.find((c) => c.method === "getDailyLogtime")?.args).toEqual([
+      42,
+      "2025-09-15T08:00:00.000Z",
+    ]);
     expect(gateway.calls.find((c) => c.method === "getRecentEvaluationsGiven")?.args).toEqual([
       42,
       RECENT_EVALUATIONS_SAMPLE,
@@ -96,7 +123,9 @@ describe("loadProfile", () => {
 
   it("refuse un profil dont l'id ne correspond pas à la session, sans rien mettre en cache", async () => {
     const { cache, gateway } = setup();
-    await expect(loadProfile(gateway, cache, 99, { now: NOW })).rejects.toThrow(/ne correspond pas/);
+    await expect(loadProfile(gateway, cache, 99, { now: NOW })).rejects.toThrow(
+      /ne correspond pas/,
+    );
     expect(await cache.get(profileCacheKey(99))).toBeNull();
     expect(gateway.count("getCoalition")).toBe(0);
   });

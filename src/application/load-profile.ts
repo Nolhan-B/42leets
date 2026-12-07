@@ -19,7 +19,7 @@ export const PROFILE_TTL_SECONDS = 15 * 60;
 export const RECENT_EVALUATIONS_SAMPLE = 100;
 
 export function profileCacheKey(userId: number): string {
-  return `profile:v2:${userId}`;
+  return `profile:v3:${userId}`;
 }
 
 export interface LoadProfileOptions {
@@ -46,7 +46,7 @@ export async function loadProfile(
     throw new Error("Le profil renvoyé par l'API ne correspond pas à la session");
   }
 
-  const [coalition, logtime, rncpEvents, givenTotal, receivedTotal, recentGiven] =
+  const [coalition, logtime, rncpEvents, givenTotal, receivedTotal, recentGiven, recentReceived] =
     await Promise.all([
       gateway.getCoalition(userId),
       gateway.getDailyLogtime(userId, student.cursusBeganAt),
@@ -54,6 +54,7 @@ export async function loadProfile(
       gateway.countEvaluationsGiven(userId),
       gateway.countEvaluationsReceived(userId),
       gateway.getRecentEvaluationsGiven(userId, RECENT_EVALUATIONS_SAMPLE),
+      gateway.getRecentEvaluationsReceived(userId, RECENT_EVALUATIONS_SAMPLE),
     ]);
 
   const profile: Profile = {
@@ -61,7 +62,7 @@ export async function loadProfile(
     coalition,
     logtime,
     rncpEvents,
-    evaluations: { givenTotal, receivedTotal, recentGiven },
+    evaluations: { givenTotal, receivedTotal, recentGiven, recentReceived },
     fetchedAt: now.toISOString(),
   };
   await cache.set(key, profile, PROFILE_TTL_SECONDS);

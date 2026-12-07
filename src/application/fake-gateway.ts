@@ -14,6 +14,7 @@ export class FakeGateway implements FortyTwoGateway {
   evaluationsGiven = 0;
   evaluationsReceived = 0;
   recentGiven: Evaluation[] = [];
+  recentReceived: Evaluation[] = [];
   /** Autres étudiants connus, par login. */
   users = new Map<string, Student>();
   /** Méthodes qui doivent échouer (pour tester les données facultatives). */
@@ -56,6 +57,9 @@ export class FakeGateway implements FortyTwoGateway {
   }
   getRecentEvaluationsGiven(userId: number, limit: number) {
     return this.record("getRecentEvaluationsGiven", [userId, limit], this.recentGiven);
+  }
+  getRecentEvaluationsReceived(userId: number, limit: number) {
+    return this.record("getRecentEvaluationsReceived", [userId, limit], this.recentReceived);
   }
 }
 

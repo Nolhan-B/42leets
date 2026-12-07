@@ -50,11 +50,16 @@ export class FortyTwoApiGateway implements FortyTwoGateway {
     return this.client.count(`/v2/users/${userId}/scale_teams/as_corrected`);
   }
 
-  async getRecentEvaluationsGiven(userId: number, limit: number): Promise<Evaluation[]> {
-    const raw = await this.client.get<unknown[]>(
-      `/v2/users/${userId}/scale_teams/as_corrector`,
-      { "page[size]": limit, sort: "-begin_at" },
-    );
+  getRecentEvaluationsGiven(userId: number, limit: number): Promise<Evaluation[]> {
+    return this.recentEvaluations(`/v2/users/${userId}/scale_teams/as_corrector`, limit);
+  }
+
+  getRecentEvaluationsReceived(userId: number, limit: number): Promise<Evaluation[]> {
+    return this.recentEvaluations(`/v2/users/${userId}/scale_teams/as_corrected`, limit);
+  }
+
+  private async recentEvaluations(path: string, limit: number): Promise<Evaluation[]> {
+    const raw = await this.client.get<unknown[]>(path, { "page[size]": limit, sort: "-begin_at" });
     return Array.isArray(raw) ? raw.map(mapEvaluation) : [];
   }
 }
