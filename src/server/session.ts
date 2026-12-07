@@ -3,6 +3,7 @@ import "server-only";
 import { getIronSession, type IronSession } from "iron-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { OAuthTokens } from "@/infra/auth/oauth";
 import { FortyTwoApiClient } from "@/infra/forty-two/api-client";
 import { FortyTwoApiGateway } from "@/infra/forty-two/gateway";
@@ -40,6 +41,9 @@ export function applyTokens(session: IronSession<SessionData>, tokens: OAuthToke
 
 /** Utilisateur connecté, sans redirection (en-tête, pages publiques). */
 export async function currentUser(): Promise<AuthenticatedSession | null> {
+  // Toujours évalué à la requête : sans cela, quand le .env est absent au
+  // build, le résultat « non connecté » serait figé dans le HTML statique.
+  await connection();
   if (!isAuthConfigured()) return null;
   const state = sessionState(await getSession(), Date.now());
   return state.status === "active" ? state.session : null;
@@ -50,6 +54,7 @@ export async function currentUser(): Promise<AuthenticatedSession | null> {
  * le rendu d'un Server Component : le refresh passe par une route dédiée.
  */
 export async function requireUser(path: string): Promise<AuthenticatedSession> {
+  await connection();
   const state = sessionState(await getSession(), Date.now());
   const next = encodeURIComponent(path);
   if (state.status === "expired") redirect(`/api/auth/refresh?next=${next}`);
