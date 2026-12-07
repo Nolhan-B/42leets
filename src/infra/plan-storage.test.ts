@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_PLAN,
+  entryKey,
   parseStoredPlan,
   serializePlan,
   type StoredPlan,
 } from "./plan-storage";
 
-const valid = { projectId: 1314, grade: 100, coalitionBonus: false };
+const valid = {
+  kind: "catalog" as const,
+  projectId: 1314,
+  grade: 100,
+  coalitionBonus: false,
+};
+
+const custom = {
+  kind: "custom" as const,
+  id: "c-1",
+  name: "Stage",
+  experience: 5000,
+  grade: 100,
+  coalitionBonus: false,
+};
 
 describe("parseStoredPlan", () => {
   it("donne un plan vide pour null", () => {
@@ -69,7 +84,58 @@ describe("parseStoredPlan", () => {
     });
     expect(parseStoredPlan(raw).entries).toEqual([
       valid,
-      { projectId: 7, grade: 0, coalitionBonus: true },
+      { kind: "catalog", projectId: 7, grade: 0, coalitionBonus: true },
+    ]);
+  });
+
+  it("relit une entrée sans kind (première version) comme un projet du catalogue", () => {
+    const raw = JSON.stringify({
+      startLevel: 1,
+      entries: [{ projectId: 1314, grade: 90, coalitionBonus: true }],
+    });
+    expect(parseStoredPlan(raw).entries).toEqual([
+      { kind: "catalog", projectId: 1314, grade: 90, coalitionBonus: true },
+    ]);
+  });
+
+  it("ignore une entrée au kind inconnu", () => {
+    const raw = JSON.stringify({ startLevel: 0, entries: [{ ...valid, kind: "autre" }] });
+    expect(parseStoredPlan(raw).entries).toEqual([]);
+  });
+
+  it("garde un projet perso valide", () => {
+    const raw = JSON.stringify({ startLevel: 0, entries: [custom] });
+    expect(parseStoredPlan(raw).entries).toEqual([custom]);
+  });
+
+  it("supprime les espaces autour du nom d'un projet perso", () => {
+    const raw = JSON.stringify({ startLevel: 0, entries: [{ ...custom, name: "  Stage  " }] });
+    expect(parseStoredPlan(raw).entries).toEqual([custom]);
+  });
+
+  it.each([
+    ["id absent", { id: undefined }],
+    ["id vide", { id: "" }],
+    ["id non texte", { id: 1 }],
+    ["nom vide", { name: "" }],
+    ["nom fait d'espaces", { name: "   " }],
+    ["nom trop long", { name: "x".repeat(61) }],
+    ["nom non texte", { name: 42 }],
+    ["XP négative", { experience: -1 }],
+    ["XP trop grande", { experience: 100_001 }],
+    ["XP non numérique", { experience: "5000" }],
+    ["note hors bornes", { grade: 126 }],
+    ["bonus non booléen", { coalitionBonus: 1 }],
+  ])("ignore un projet perso invalide (%s)", (_cas, patch) => {
+    const raw = JSON.stringify({ startLevel: 0, entries: [{ ...custom, ...patch }, valid] });
+    expect(parseStoredPlan(raw).entries).toEqual([valid]);
+  });
+
+  it("garde l'ordre entre projets du catalogue et projets perso", () => {
+    const raw = JSON.stringify({ startLevel: 0, entries: [custom, valid] });
+    expect(parseStoredPlan(raw).entries.map(entryKey)).toEqual([
+      "custom:c-1",
+      "catalog:1314",
     ]);
   });
 
@@ -86,12 +152,23 @@ describe("serializePlan", () => {
   it("restitue le même plan après un aller-retour", () => {
     const plan: StoredPlan = {
       startLevel: 3.42,
-      entries: [valid, { projectId: 2, grade: 125, coalitionBonus: true }],
+      entries: [
+        valid,
+        { kind: "catalog", projectId: 2, grade: 125, coalitionBonus: true },
+        custom,
+      ],
     };
     expect(parseStoredPlan(serializePlan(plan))).toEqual(plan);
   });
 
   it("restitue un plan vide après un aller-retour", () => {
     expect(parseStoredPlan(serializePlan(EMPTY_PLAN))).toEqual(EMPTY_PLAN);
+  });
+});
+
+describe("entryKey", () => {
+  it("distingue un projet du catalogue d'un projet perso", () => {
+    expect(entryKey(valid)).toBe("catalog:1314");
+    expect(entryKey(custom)).toBe("custom:c-1");
   });
 });

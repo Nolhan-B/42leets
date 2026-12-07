@@ -11,7 +11,7 @@ const table = new LevelTable([
 
 function project(overrides: Partial<PlannedProject> = {}): PlannedProject {
   return {
-    projectId: 1,
+    key: "p1",
     name: "Projet",
     difficulty: 100,
     grade: 100,
@@ -38,11 +38,11 @@ describe("simulateProgression", () => {
 
   it("cumule l'XP dans l'ordre et donne le niveau après chaque étape", () => {
     const result = simulateProgression(table, 0, [
-      project({ projectId: 1, difficulty: 100 }),
-      project({ projectId: 2, difficulty: 200 }),
-      project({ projectId: 3, difficulty: 100, grade: 50 }),
+      project({ key: "p1", difficulty: 100 }),
+      project({ key: "p2", difficulty: 200 }),
+      project({ key: "p3", difficulty: 100, grade: 50 }),
     ]);
-    expect(result.steps.map((s) => s.project.projectId)).toEqual([1, 2, 3]);
+    expect(result.steps.map((s) => s.project.key)).toEqual(["p1", "p2", "p3"]);
     expect(result.steps.map((s) => s.levelAfter)).toEqual([
       expect.closeTo(1),
       expect.closeTo(2),

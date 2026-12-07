@@ -1,10 +1,29 @@
+import {
+  isValidCustomExperience,
+  isValidCustomName,
+} from "@/domain/xp/custom-project";
 import { MAX_GRADE, MIN_GRADE } from "@/domain/xp/project-experience";
 
-export interface StoredPlanEntry {
-  projectId: number;
+interface EntryScore {
   grade: number;
   coalitionBonus: boolean;
 }
+
+/** Projet du catalogue 42, référencé par son id. */
+export interface CatalogPlanEntry extends EntryScore {
+  kind: "catalog";
+  projectId: number;
+}
+
+/** Projet ajouté à la main, avec son nom et son XP. */
+export interface CustomPlanEntry extends EntryScore {
+  kind: "custom";
+  id: string;
+  name: string;
+  experience: number;
+}
+
+export type StoredPlanEntry = CatalogPlanEntry | CustomPlanEntry;
 
 export interface StoredPlan {
   startLevel: number;
@@ -14,6 +33,13 @@ export interface StoredPlan {
 export const PLAN_STORAGE_KEY = "42leets:calculator-plan:v1";
 
 export const EMPTY_PLAN: StoredPlan = { startLevel: 0, entries: [] };
+
+/** Clé unique d'une ligne du plan, stable entre deux rendus. */
+export function entryKey(entry: StoredPlanEntry): string {
+  return entry.kind === "catalog"
+    ? `catalog:${entry.projectId}`
+    : `custom:${entry.id}`;
+}
 
 /**
  * Relit un plan sauvegardé. Le localStorage peut contenir n'importe quoi
@@ -30,13 +56,18 @@ export function parseStoredPlan(raw: string | null): StoredPlan {
   } catch {
     return EMPTY_PLAN;
   }
-  if (typeof data !== "object" || data === null) {
+  if (!isRecord(data)) {
     return EMPTY_PLAN;
   }
-  const { startLevel, entries } = data as Record<string, unknown>;
+  const { startLevel, entries } = data;
   return {
     startLevel: isValidLevel(startLevel) ? startLevel : 0,
-    entries: Array.isArray(entries) ? entries.filter(isValidEntry) : [],
+    entries: Array.isArray(entries)
+      ? entries.flatMap((e) => {
+          const entry = parseEntry(e);
+          return entry ? [entry] : [];
+        })
+      : [],
   };
 }
 
@@ -44,20 +75,47 @@ export function serializePlan(plan: StoredPlan): string {
   return JSON.stringify(plan);
 }
 
+function parseEntry(value: unknown): StoredPlanEntry | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { kind, grade, coalitionBonus } = value;
+  if (!isValidGrade(grade) || typeof coalitionBonus !== "boolean") {
+    return null;
+  }
+  // Les plans de la première version n'avaient pas de `kind` :
+  // ils ne contenaient que des projets du catalogue.
+  if (kind === "catalog" || kind === undefined) {
+    const { projectId } = value;
+    return Number.isInteger(projectId)
+      ? { kind: "catalog", projectId: projectId as number, grade, coalitionBonus }
+      : null;
+  }
+  if (kind === "custom") {
+    const { id, name, experience } = value;
+    if (
+      typeof id !== "string" ||
+      id.length === 0 ||
+      typeof name !== "string" ||
+      !isValidCustomName(name) ||
+      typeof experience !== "number" ||
+      !isValidCustomExperience(experience)
+    ) {
+      return null;
+    }
+    return { kind: "custom", id, name: name.trim(), experience, grade, coalitionBonus };
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isValidLevel(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-function isValidEntry(value: unknown): value is StoredPlanEntry {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const { projectId, grade, coalitionBonus } = value as Record<string, unknown>;
-  return (
-    Number.isInteger(projectId) &&
-    typeof grade === "number" &&
-    grade >= MIN_GRADE &&
-    grade <= MAX_GRADE &&
-    typeof coalitionBonus === "boolean"
-  );
+function isValidGrade(value: unknown): value is number {
+  return typeof value === "number" && value >= MIN_GRADE && value <= MAX_GRADE;
 }

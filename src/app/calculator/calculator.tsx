@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { LevelTable, type LevelThreshold } from "@/domain/xp/level-table";
-import { MAX_GRADE, MIN_GRADE } from "@/domain/xp/project-experience";
 import { simulateProgression, type PlannedProject } from "@/domain/xp/simulation";
 import type { CatalogProject } from "@/infra/catalog/static-catalog";
-import type { StoredPlanEntry } from "@/infra/plan-storage";
+import { entryKey, type StoredPlanEntry } from "@/infra/plan-storage";
+import { CustomProjectForm } from "./custom-project-form";
 import { formatLevel, formatXp } from "./format";
+import { PlanRow } from "./plan-row";
 import { useStoredPlan } from "./use-stored-plan";
 
 interface CalculatorProps {
@@ -14,7 +15,13 @@ interface CalculatorProps {
   projects: CatalogProject[];
 }
 
+interface Row {
+  entry: StoredPlanEntry;
+  planned: PlannedProject;
+}
+
 const MAX_SEARCH_RESULTS = 8;
+const DEFAULT_GRADE = 100;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -31,16 +38,30 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
 
   const startLevel = clamp(plan.startLevel, 0, table.maxLevel);
 
-  // Les entrées dont le projet n'existe plus dans le catalogue sont ignorées.
-  const planned: PlannedProject[] = plan.entries.flatMap((entry) => {
+  // Les projets du catalogue qui n'existent plus sont ignorés.
+  const rows: Row[] = plan.entries.flatMap((entry): Row[] => {
+    const base = {
+      key: entryKey(entry),
+      grade: entry.grade,
+      coalitionBonus: entry.coalitionBonus,
+    };
+    if (entry.kind === "custom") {
+      return [{ entry, planned: { ...base, name: entry.name, difficulty: entry.experience } }];
+    }
     const project = projectsById.get(entry.projectId);
     return project
-      ? [{ ...entry, name: project.name, difficulty: project.difficulty }]
+      ? [{ entry, planned: { ...base, name: project.name, difficulty: project.difficulty } }]
       : [];
   });
-  const result = simulateProgression(table, startLevel, planned);
+  const result = simulateProgression(
+    table,
+    startLevel,
+    rows.map((r) => r.planned),
+  );
 
-  const plannedIds = new Set(plan.entries.map((e) => e.projectId));
+  const plannedIds = new Set(
+    plan.entries.flatMap((e) => (e.kind === "catalog" ? [e.projectId] : [])),
+  );
   const query = search.trim().toLowerCase();
   const searchResults = query
     ? projects
@@ -49,28 +70,26 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
         .slice(0, MAX_SEARCH_RESULTS)
     : [];
 
-  const updateEntries = (entries: StoredPlanEntry[]) =>
-    setPlan({ ...plan, entries });
+  const setEntries = (entries: StoredPlanEntry[]) => setPlan({ ...plan, entries });
 
-  const updateEntry = (projectId: number, patch: Partial<StoredPlanEntry>) =>
-    updateEntries(
-      plan.entries.map((e) => (e.projectId === projectId ? { ...e, ...patch } : e)),
-    );
+  const addEntry = (entry: StoredPlanEntry) => setEntries([...plan.entries, entry]);
 
-  const addProject = (projectId: number) => {
-    updateEntries([
-      ...plan.entries,
-      { projectId, grade: 100, coalitionBonus: false },
-    ]);
-    setSearch("");
-  };
+  const replaceEntry = (key: string, next: StoredPlanEntry) =>
+    setEntries(plan.entries.map((e) => (entryKey(e) === key ? next : e)));
 
-  const moveEntry = (index: number, offset: -1 | 1) => {
-    const target = index + offset;
-    if (target < 0 || target >= plan.entries.length) return;
+  const removeEntry = (key: string) =>
+    setEntries(plan.entries.filter((e) => entryKey(e) !== key));
+
+  // Échange avec la ligne visible voisine (des entrées masquées peuvent
+  // s'intercaler dans le plan stocké).
+  const moveEntry = (rowIndex: number, offset: -1 | 1) => {
+    const target = rows[rowIndex + offset];
+    if (!target) return;
+    const from = plan.entries.indexOf(rows[rowIndex].entry);
+    const to = plan.entries.indexOf(target.entry);
     const entries = [...plan.entries];
-    [entries[index], entries[target]] = [entries[target], entries[index]];
-    updateEntries(entries);
+    [entries[from], entries[to]] = [entries[to], entries[from]];
+    setEntries(entries);
   };
 
   return (
@@ -115,7 +134,15 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
               <li key={p.id}>
                 <button
                   type="button"
-                  onClick={() => addProject(p.id)}
+                  onClick={() => {
+                    addEntry({
+                      kind: "catalog",
+                      projectId: p.id,
+                      grade: DEFAULT_GRADE,
+                      coalitionBonus: false,
+                    });
+                    setSearch("");
+                  }}
                   className="flex w-full justify-between px-4 py-2 text-left hover:bg-foreground/5"
                 >
                   <span>{p.name}</span>
@@ -126,11 +153,26 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
           </ul>
         )}
         {query && searchResults.length === 0 && (
-          <p className="text-sm opacity-60">Aucun projet trouvé.</p>
+          <p className="text-sm opacity-60">
+            Aucun projet trouvé. Tu peux l&apos;ajouter à la main ci-dessous.
+          </p>
         )}
       </section>
 
-      {result.steps.length === 0 ? (
+      <CustomProjectForm
+        onAdd={(name, experience) =>
+          addEntry({
+            kind: "custom",
+            id: crypto.randomUUID(),
+            name,
+            experience,
+            grade: DEFAULT_GRADE,
+            coalitionBonus: false,
+          })
+        }
+      />
+
+      {rows.length === 0 ? (
         <p className="opacity-60">
           Ajoute des projets pour voir le niveau que tu atteindras.
         </p>
@@ -151,79 +193,23 @@ export function Calculator({ thresholds, projects }: CalculatorProps) {
               </tr>
             </thead>
             <tbody>
-              {result.steps.map((step, index) => {
-                const { projectId, name, difficulty, grade, coalitionBonus } =
-                  step.project;
-                return (
-                  <tr key={projectId} className="border-t border-foreground/10">
-                    <td className="py-2 pr-4 font-medium">{name}</td>
-                    <td className="py-2 pr-4">{formatXp(difficulty)}</td>
-                    <td className="py-2 pr-4">
-                      <input
-                        type="number"
-                        aria-label={`Note pour ${name}`}
-                        min={MIN_GRADE}
-                        max={MAX_GRADE}
-                        value={grade}
-                        onChange={(e) => {
-                          const value = Number(e.target.value);
-                          if (Number.isFinite(value)) {
-                            updateEntry(projectId, {
-                              grade: clamp(Math.round(value), MIN_GRADE, MAX_GRADE),
-                            });
-                          }
-                        }}
-                        className="w-20 rounded border border-foreground/15 bg-transparent px-2 py-1"
-                      />
-                    </td>
-                    <td className="py-2 pr-4">
-                      <input
-                        type="checkbox"
-                        aria-label={`Bonus coalition pour ${name}`}
-                        checked={coalitionBonus}
-                        onChange={(e) =>
-                          updateEntry(projectId, { coalitionBonus: e.target.checked })
-                        }
-                      />
-                    </td>
-                    <td className="py-2 pr-4">+{formatXp(step.experienceGained)}</td>
-                    <td className="py-2 pr-4 font-semibold">
-                      {formatLevel(step.levelAfter)}
-                    </td>
-                    <td className="flex gap-1 py-2">
-                      <IconButton
-                        label={`Monter ${name}`}
-                        disabled={index === 0}
-                        onClick={() => moveEntry(index, -1)}
-                      >
-                        ↑
-                      </IconButton>
-                      <IconButton
-                        label={`Descendre ${name}`}
-                        disabled={index === result.steps.length - 1}
-                        onClick={() => moveEntry(index, 1)}
-                      >
-                        ↓
-                      </IconButton>
-                      <IconButton
-                        label={`Retirer ${name}`}
-                        onClick={() =>
-                          updateEntries(
-                            plan.entries.filter((e) => e.projectId !== projectId),
-                          )
-                        }
-                      >
-                        ✕
-                      </IconButton>
-                    </td>
-                  </tr>
-                );
-              })}
+              {rows.map((row, index) => (
+                <PlanRow
+                  key={row.planned.key}
+                  entry={row.entry}
+                  step={result.steps[index]}
+                  isFirst={index === 0}
+                  isLast={index === rows.length - 1}
+                  onChange={(next) => replaceEntry(row.planned.key, next)}
+                  onMove={(offset) => moveEntry(index, offset)}
+                  onRemove={() => removeEntry(row.planned.key)}
+                />
+              ))}
             </tbody>
           </table>
           <button
             type="button"
-            onClick={() => updateEntries([])}
+            onClick={() => setEntries([])}
             className="mt-4 text-sm opacity-60 hover:opacity-100"
           >
             Vider le plan
@@ -240,30 +226,5 @@ function Stat({ label, value }: { label: string; value: string }) {
       <span className="text-sm opacity-70">{label}</span>
       <span className="text-2xl font-semibold">{value}</span>
     </div>
-  );
-}
-
-function IconButton({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="rounded px-2 py-1 hover:bg-foreground/10 disabled:opacity-30"
-    >
-      {children}
-    </button>
   );
 }

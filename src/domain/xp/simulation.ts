@@ -2,7 +2,8 @@ import type { LevelTable } from "./level-table";
 import { projectExperience } from "./project-experience";
 
 export interface PlannedProject {
-  projectId: number;
+  /** Identifie la ligne du plan : projet du catalogue ou projet perso. */
+  key: string;
   name: string;
   difficulty: number;
   grade: number;
