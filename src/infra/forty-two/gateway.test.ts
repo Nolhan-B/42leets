@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FakeFetch, type Responder } from "../testing/fake-fetch";
-import { FortyTwoApiClient } from "./api-client";
+import { FortyTwoApiClient, FortyTwoApiError } from "./api-client";
 import { FortyTwoApiGateway } from "./gateway";
 
 function setup(replies: Responder[]) {
@@ -77,5 +77,32 @@ describe("FortyTwoApiGateway", () => {
     const { fake, gateway } = setup([{ body: { id: 1, login: "a" } }]);
     await gateway.getMe();
     expect(fake.calls[0].headers.get("authorization")).toBe("Bearer tok");
+  });
+});
+
+describe("FortyTwoApiGateway.getUser", () => {
+  it("appelle /v2/users/:login et mappe l'étudiant", async () => {
+    const { fake, gateway } = setup([{ body: { id: 7, login: "alice" } }]);
+    expect(await gateway.getUser("alice")).toMatchObject({ id: 7, login: "alice" });
+    expect(fake.paths).toEqual(["/v2/users/alice"]);
+  });
+
+  it("renvoie null sur un 404", async () => {
+    const { gateway } = setup([{ status: 404 }]);
+    expect(await gateway.getUser("inconnu")).toBeNull();
+  });
+
+  it.each([401, 403, 500])("propage l'erreur %s", async (status) => {
+    const { gateway } = setup([{ status }]);
+    const error = await gateway.getUser("alice").catch((e) => e);
+    expect(error).toBeInstanceOf(FortyTwoApiError);
+    expect(error.status).toBe(status);
+  });
+
+  it("encode le login dans l'URL", async () => {
+    const { fake, gateway } = setup([{ body: { id: 1, login: "x" } }]);
+    await gateway.getUser("a/b?c=d#e");
+    expect(fake.calls[0].url.pathname).toBe("/v2/users/a%2Fb%3Fc%3Dd%23e");
+    expect(fake.calls[0].url.search).toBe("");
   });
 });

@@ -5,7 +5,10 @@ const DAY_MS = 86_400_000;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isDay(value: string): boolean {
-  return DAY_PATTERN.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (!DAY_PATTERN.test(value)) return false;
+  // Date.parse accepte « 2026-02-30 » (décalé au 2 mars) : on vérifie l'aller-retour.
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
 export function toDay(date: Date): string {

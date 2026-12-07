@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LevelTable } from "@/domain/xp/level-table";
-import { getLevelThresholds, getXpProjects } from "./static-catalog";
+import projectsData from "../../../data/projects_21.json";
+import { getAverageDurations, getLevelThresholds, getXpProjects } from "./static-catalog";
 
 describe("static-catalog (données réelles)", () => {
   it("construit une LevelTable valide avec le barème réel", () => {
@@ -28,5 +29,31 @@ describe("static-catalog (données réelles)", () => {
   it("ne contient pas deux fois le même identifiant de projet", () => {
     const ids = getXpProjects().map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("getAverageDurations", () => {
+  it("ne contient que des durées strictement positives", () => {
+    const durations = Object.values(getAverageDurations());
+    expect(durations.length).toBeGreaterThan(0);
+    expect(durations.every((d) => d > 0)).toBe(true);
+  });
+
+  it("donne la durée de Libft (id 1314)", () => {
+    expect(getAverageDurations()[1314]).toBe(2333506);
+  });
+
+  it("exclut les examens, même avec une durée positive", () => {
+    const examIds = projectsData.projects.filter((p) => p.exam && p.duration > 0).map((p) => p.id);
+    expect(examIds.length).toBeGreaterThan(0);
+    const durations = getAverageDurations();
+    expect(examIds.every((id) => !(id in durations))).toBe(true);
+  });
+
+  it("exclut les projets de durée nulle", () => {
+    const zeroIds = projectsData.projects.filter((p) => p.duration <= 0).map((p) => p.id);
+    expect(zeroIds.length).toBeGreaterThan(0);
+    const durations = getAverageDurations();
+    expect(zeroIds.every((id) => !(id in durations))).toBe(true);
   });
 });
