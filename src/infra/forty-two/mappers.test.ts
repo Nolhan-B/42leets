@@ -141,7 +141,36 @@ describe("mapStudent - fixture /v2/me réaliste", () => {
       finalMark: null,
       validated: false,
       markedAt: null,
+      startedAt: null,
+      retries: 0,
     });
+  });
+
+  it("lit la date d'inscription et le nombre de repasses", () => {
+    const raw = meFixture();
+    const projects = raw.projects_users as Record<string, unknown>[];
+    projects.push({
+      project: { id: 4242, name: "cub3d", parent_id: null },
+      cursus_ids: [21],
+      status: "finished",
+      final_mark: 100,
+      "validated?": true,
+      marked_at: "2026-03-01T10:00:00.000Z",
+      created_at: "2026-02-01T10:00:00.000Z",
+      occurrence: 2,
+    });
+    const p = mapStudent(raw).projects.find((x) => x.projectId === 4242);
+    expect(p).toMatchObject({ startedAt: "2026-02-01T10:00:00.000Z", retries: 2 });
+  });
+
+  it("ramène un nombre de repasses négatif à 0", () => {
+    const raw = meFixture();
+    (raw.projects_users as Record<string, unknown>[]).push({
+      project: { id: 4343, name: "x" },
+      cursus_ids: [21],
+      occurrence: -3,
+    });
+    expect(mapStudent(raw).projects.find((x) => x.projectId === 4343)?.retries).toBe(0);
   });
 });
 

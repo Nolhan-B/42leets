@@ -8,6 +8,10 @@ export interface ProjectAttempt {
   validated: boolean;
   /** Date ISO de la dernière correction, null si jamais corrigé. */
   markedAt: string | null;
+  /** Date ISO de la première inscription au projet. */
+  startedAt: string | null;
+  /** Nombre de repasses (0 = validé ou en cours dès la première tentative). */
+  retries: number;
 }
 
 export interface Campus {

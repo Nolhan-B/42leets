@@ -19,7 +19,7 @@ export const PROFILE_TTL_SECONDS = 15 * 60;
 export const RECENT_EVALUATIONS_SAMPLE = 100;
 
 export function profileCacheKey(userId: number): string {
-  return `profile:v1:${userId}`;
+  return `profile:v2:${userId}`;
 }
 
 export interface LoadProfileOptions {

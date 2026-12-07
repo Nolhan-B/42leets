@@ -99,6 +99,8 @@ function mapAttempt(raw: Json): ProjectAttempt[] {
       finalMark: num(raw.final_mark),
       validated: raw["validated?"] === true,
       markedAt: str(raw.marked_at),
+      startedAt: str(raw.created_at),
+      retries: Math.max(0, num(raw.occurrence) ?? 0),
     },
   ];
 }

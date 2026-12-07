@@ -9,6 +9,8 @@ function attempt(overrides: Partial<ProjectAttempt> & { projectId: number }): Pr
     finalMark: 100,
     validated: true,
     markedAt: "2026-01-01T00:00:00.000Z",
+    startedAt: null,
+    retries: 0,
     ...overrides,
   };
 }

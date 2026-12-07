@@ -34,3 +34,12 @@ export function getXpProjects(): CatalogProject[] {
 export function getProjectNames(): Record<number, string> {
   return Object.fromEntries(projectsData.projects.map((p) => [p.id, p.name]));
 }
+
+/** Durée moyenne (secondes) de la dernière tentative, hors examens. */
+export function getAverageDurations(): Record<number, number> {
+  return Object.fromEntries(
+    projectsData.projects
+      .filter((p) => !p.exam && p.duration > 0)
+      .map((p) => [p.id, p.duration]),
+  );
+}

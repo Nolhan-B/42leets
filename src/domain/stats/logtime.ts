@@ -91,3 +91,45 @@ function streak(activeDays: Set<string>, today: string): number {
   }
   return count;
 }
+
+export type HeatLevel = 0 | 1 | 2 | 3 | 4;
+
+export interface HeatmapCell {
+  day: string;
+  seconds: number;
+  level: HeatLevel;
+  /** Jour pas encore arrivé (fin de la semaine courante). */
+  future: boolean;
+}
+
+/** Paliers en heures : 0, moins de 2 h, moins de 4 h, moins de 7 h, 7 h et plus. */
+const HEAT_THRESHOLDS_HOURS = [2, 4, 7];
+
+export function heatLevel(seconds: number): HeatLevel {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  const hours = seconds / 3600;
+  const index = HEAT_THRESHOLDS_HOURS.findIndex((t) => hours < t);
+  return (index === -1 ? 4 : index + 1) as HeatLevel;
+}
+
+/**
+ * Grille de présence façon GitHub : une colonne par semaine (lundi en haut),
+ * les `weeks` dernières semaines, la semaine courante en dernier.
+ */
+export function logtimeHeatmap(daily: DailyLogtime, today: string, weeks = 53): HeatmapCell[][] {
+  if (!isDay(today)) {
+    throw new RangeError(`Jour invalide : ${today}`);
+  }
+  if (!Number.isInteger(weeks) || weeks < 1) {
+    throw new RangeError(`Nombre de semaines invalide : ${weeks}`);
+  }
+  const firstMonday = addDays(startOfWeek(today), -7 * (weeks - 1));
+  return Array.from({ length: weeks }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const day = addDays(firstMonday, w * 7 + d);
+      const raw = daily[day];
+      const seconds = day <= today && Number.isFinite(raw) && raw > 0 ? raw : 0;
+      return { day, seconds, level: heatLevel(seconds), future: day > today };
+    }),
+  );
+}
